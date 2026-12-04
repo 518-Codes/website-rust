@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Prepare a fresh orb: the Rust toolchain, Node dependencies, PostgreSQL 18 (production's version)
+# and SQLite, PHP 8.4 + Composer for the PHP app the compatibility fixture is built with, and the
+# screenshot tools. Idempotent; a warm run downloads nothing. Services (PostgreSQL, the site) run
+# from .amp/services.yaml: `amp orb services ensure`.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$repo"
+export DEBIAN_FRONTEND=noninteractive
+
+step() { echo "==> $1"; step_started=$SECONDS; }
+done_step() { echo "    ($((SECONDS - step_started))s)"; }
+
+step "apt repositories (PostgreSQL PGDG, PHP sury)"
+if [ ! -f /etc/apt/sources.list.d/pgdg.list ]; then
+    curl -fsSL --compressed https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor --yes -o /usr/share/keyrings/pgdg.gpg
+    echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
+        | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+fi
+if [ ! -f /etc/apt/sources.list.d/php.list ]; then
+    curl -fsSL --compressed -o /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+    sudo dpkg -i /tmp/debsuryorg-archive-keyring.deb >/dev/null
+    echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ bookworm main" \
+        | sudo tee /etc/apt/sources.list.d/php.list >/dev/null
+fi
+done_step
+
+step "apt packages"
+packages=(
+    postgresql-18 postgresql-client-18 sqlite3
+    php8.4-cli php8.4-pgsql php8.4-sqlite3 php8.4-mbstring php8.4-xml php8.4-curl php8.4-intl php8.4-zip
+    php8.4-gd php8.4-bcmath unzip
+    pngquant imagemagick
+)
+missing=()
+for package in "${packages[@]}"; do
+    dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed' || missing+=("$package")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+    sudo apt-get update -qq
+    sudo apt-get install -y -qq --no-install-recommends "${missing[@]}" >/dev/null
+fi
+# The Debian postgresql package starts a cluster of its own; the site uses scripts/dev/db.sh's.
+sudo systemctl disable --now postgresql >/dev/null 2>&1 || true
+done_step
+
+step "Composer"
+mkdir -p "$HOME/.local/bin"
+if [ ! -x "$HOME/.local/bin/composer" ]; then
+    curl -fsSL --compressed -o "$HOME/.local/bin/composer" https://getcomposer.org/download/latest-stable/composer.phar
+    chmod +x "$HOME/.local/bin/composer"
+fi
+done_step
+
+step "Rust toolchain (rust-toolchain.toml)"
+if ! command -v rustup >/dev/null && [ ! -x "$HOME/.cargo/bin/rustup" ]; then
+    curl -fsSL --compressed https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+fi
+# shellcheck disable=SC1091
+source "$HOME/.cargo/env"
+rustup toolchain install --no-self-update >/dev/null
+cargo fetch --locked --quiet
+done_step
+
+step "npm ci"
+if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+    npm ci --no-audit --no-fund --loglevel=error
+fi
+done_step
+
+step "PostgreSQL 18 data directory"
+scripts/dev/db.sh init
+done_step
+
+step "PHP app checkout for the compatibility fixture and screenshots"
+(
+    # shellcheck source=scripts/compat/common.sh
+    source scripts/compat/common.sh
+    ensure_php_checkout
+    if [ ! -f "$php_dir/public/build/manifest.json" ]; then
+        (cd "$php_dir" && npm ci --no-audit --no-fund --loglevel=error && npm run build >/dev/null)
+    fi
+)
+done_step
+
+echo "==> Done. Start PostgreSQL and the site with: amp orb services ensure"

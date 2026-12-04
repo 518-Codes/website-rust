@@ -1,0 +1,14 @@
+{% extends "layouts.app" %}
+
+{% block content %}
+<div>
+    <div style="max-width: 1200px; margin: 48px auto 0; padding: 0 32px; text-align: center;">
+        <p style="font-size: 13px; color: var(--fg-mute);">
+            type <span style="color: var(--accent); font-weight: 700;">login</span> in the terminal below
+        </p>
+        {% if errors %}
+            <p class="term-error" style="font-size: 13px;">✗ {{ error("email") or error("password") }}</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

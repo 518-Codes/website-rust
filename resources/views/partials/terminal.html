@@ -1,0 +1,32 @@
+{#- The site-wide terminal in its first state, as the PHP app's Livewire Terminal component renders
+    it. It isn't interactive yet: the public-site work replaces this with the working terminal,
+    which logs in through POST /login (see src/http/handlers/session.rs). -#}
+<div class="term-shell">
+    <div class="term-titlebar" style="cursor: pointer;" title="click to minimize / restore">
+        <div class="term-dots">
+            <span class="term-dot term-dot-red"></span>
+            <span class="term-dot term-dot-yellow" title="minimize"></span>
+            <span class="term-dot term-dot-green"></span>
+        </div>
+        <div class="term-title">518.codes — bash</div>
+        <div class="term-tag">interactive</div>
+    </div>
+
+    <div class="term-body">
+        <div class="term-line term-system">518.codes terminal v1.0.0 — type `help` to get started</div>
+
+        <div class="term-input-row">
+            <span class="term-ps1">$</span>
+            <input
+                class="term-input-field"
+                type="text"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="type a command…"
+                aria-label="terminal input"
+            >
+        </div>
+    </div>
+</div>

@@ -1,0 +1,35 @@
+{#- Mirrors the PHP app's partials/head-meta.blade.php. Like the Blade partial, it reads the page's
+    `title` and `description` variables, not the <title> block, so a page that only overrides the
+    block keeps the default social title. -#}
+{% set meta_title = title | default("518.codes — Upstate NY Developer Group") %}
+{% set meta_description = description | default("A developer community in New York's Capital Region. Weekly happy hours and monthly build nights around the 518.") %}
+
+<meta name="description" content="{{ meta_description }}">
+<link rel="canonical" href="{{ current_url }}">
+<meta name="theme-color" content="#5EFC8D">
+
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="/favicon-16.png" type="image/png" sizes="16x16">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="518.codes">
+<meta property="og:title" content="{{ meta_title }}">
+<meta property="og:description" content="{{ meta_description }}">
+<meta property="og:url" content="{{ current_url }}">
+<meta property="og:image" content="{{ url("/og-image.png") }}">
+<meta property="og:image:secure_url" content="{{ url("/og-image.png") | replace("http://", "https://") }}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{518} codes — Upstate NY Developer Group">
+<meta property="og:locale" content="en_US">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ meta_title }}">
+<meta name="twitter:description" content="{{ meta_description }}">
+<meta name="twitter:image" content="{{ url("/og-image.png") }}">
+<meta name="twitter:image:alt" content="{518} codes — Upstate NY Developer Group">

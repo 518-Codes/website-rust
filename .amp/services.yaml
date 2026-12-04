@@ -1,0 +1,10 @@
+services:
+    postgres:
+        command: scripts/dev/db.sh postgres
+        port: 5432
+    web:
+        command: scripts/dev/serve.sh
+        health: /up
+        portal:
+            title: 518.codes (Rust)
+            description: The Rust rebuild on a copy of the PHP-built fixture. Log in with grace@518.codes / member-password or admin@518.codes / admin-password.

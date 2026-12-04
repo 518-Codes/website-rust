@@ -1,0 +1,515 @@
+//! Compatibility with a database the PHP app created: its own migrations, seeded by
+//! tests/compat/php/CompatSeeder.php. scripts/compat/test.sh restores a fresh copy of that fixture
+//! for each engine (PostgreSQL, which production runs, and SQLite, which local dev uses) and runs these tests against it, so they must not
+//! depend on each other's writes. Without `COMPAT_DATABASE_URL` they skip, unless
+//! `COMPAT_REQUIRED=1`.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use app::models::{
+    Experience, Image, LocalDateTime, Meetup, MeetupScheduleItem, MeetupStatus, NotificationPreferences,
+    PersonalAccessToken, Project, Rsvp, Skill, Tag, User,
+};
+use laravel::db;
+use laravel::model::update;
+use laravel::numeric::Decimal;
+use laravel::testing::prelude::*;
+
+const ADMIN: (&str, &str) = ("admin@518.codes", "admin-password");
+const MEMBER: (&str, &str) = ("grace@518.codes", "member-password");
+
+/// Pages a logged-in member can open, and the text that shows they're logged in.
+const MEMBER_PAGES: &[&str] = &["/", "/code-of-conduct"];
+
+/// Every page of the admin panel. Add each admin page here as it's built, so the test proves an
+/// admin from the PHP database can open it and a member can't.
+const ADMIN_PAGES: &[&str] = &["/admin"];
+
+/// Rust migrations with no PHP counterpart. Each only creates `rust_*` tables.
+const ADDITIVE_MIGRATIONS: &[&str] = &[
+    "2026_12_04_000000_create_rust_sessions_table",
+    "2026_12_04_000001_create_rust_cache_tables",
+    "2026_12_04_000002_create_rust_queue_tables",
+];
+
+fn compat_app() -> Application {
+    app::testing::compat().create()
+}
+
+/// A higher bcrypt cost than the PHP app's 12, so logging in rehashes.
+fn compat_app_with_cost_13() -> Application {
+    app::testing::compat().with_env("BCRYPT_ROUNDS", "13").create()
+}
+
+fn has_fixture() -> bool {
+    if std::env::var("COMPAT_DATABASE_URL").is_ok_and(|url| !url.is_empty()) {
+        return true;
+    }
+    assert!(
+        std::env::var_os("COMPAT_REQUIRED").is_none(),
+        "COMPAT_REQUIRED is set but COMPAT_DATABASE_URL isn't; run scripts/compat/test.sh"
+    );
+    eprintln!("skipped: run scripts/compat/test.sh to test against the PHP app's database");
+    false
+}
+
+#[laravel::test(app = compat_app)]
+async fn migrate_leaves_the_php_schema_and_data_alone(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let schema = php_schema().await?;
+    let counts = row_counts().await?;
+    let ran_by_php = ran().await?;
+
+    let rust_migrations = migration_files();
+    let php_names: BTreeSet<_> = ran_by_php.keys().cloned().collect();
+    let mirrored: BTreeSet<_> = rust_migrations
+        .iter()
+        .filter(|name| !ADDITIVE_MIGRATIONS.contains(&name.as_str()))
+        .cloned()
+        .collect();
+    assert_eq!(
+        mirrored, php_names,
+        "every PHP migration needs a Rust migration of the same name"
+    );
+
+    app.command("migrate --force").await.assert_successful();
+
+    let ran_now = ran().await?;
+    for (name, batch) in &ran_by_php {
+        assert_eq!(ran_now.get(name), Some(batch), "migrate re-recorded `{name}`");
+    }
+    let new: BTreeSet<_> = ran_now
+        .keys()
+        .filter(|name| !ran_by_php.contains_key(*name))
+        .cloned()
+        .collect();
+    let additive: BTreeSet<_> = ADDITIVE_MIGRATIONS.iter().map(|name| name.to_string()).collect();
+    assert_eq!(
+        new, additive,
+        "migrate ran something other than the additive migrations"
+    );
+
+    assert_eq!(
+        php_schema().await?,
+        schema,
+        "migrate changed a table the PHP app created"
+    );
+    assert_eq!(row_counts().await?, counts, "migrate changed the PHP app's rows");
+
+    app.command("migrate --force").await.assert_successful();
+    assert_eq!(ran().await?, ran_now, "a second migrate ran something");
+
+    Ok(())
+}
+
+#[laravel::test(app = compat_app)]
+async fn members_log_in_with_their_php_password_hashes(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let grace = user(MEMBER.0).await?;
+    let php_hash = grace.password.as_str().to_owned();
+    assert!(
+        php_hash.starts_with("$2y$12$"),
+        "the fixture's hashes come from PHP's bcrypt"
+    );
+
+    app.post("/login")
+        .form([("email", MEMBER.0), ("password", "not-her-password")])
+        .await
+        .assert_redirect()
+        .assert_guest();
+
+    let login = app
+        .post("/login")
+        .form([("email", MEMBER.0), ("password", MEMBER.1)])
+        .await;
+    login.assert_redirect_to("/").assert_authenticated_as(&grace);
+
+    for page in MEMBER_PAGES {
+        app.get(page)
+            .with_cookies_from(&login)
+            .await
+            .assert_ok()
+            .assert_see("/members/grace")
+            .assert_see("LOGOUT");
+    }
+
+    let logout = app.post("/logout").with_cookies_from(&login).await;
+    logout.assert_redirect_to("/").assert_guest();
+
+    assert_eq!(
+        user(MEMBER.0).await?.password.as_str(),
+        php_hash,
+        "at the PHP app's cost of 12, logging in keeps the PHP hash"
+    );
+
+    Ok(())
+}
+
+#[laravel::test(app = compat_app)]
+async fn remember_me_reuses_the_php_remember_token(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let php_token = user(ADMIN.0)
+        .await?
+        .remember_token
+        .expect("the fixture's admin has a remember token");
+
+    let login = app
+        .post("/login")
+        .form([("email", ADMIN.0), ("password", ADMIN.1), ("remember", "1")])
+        .await;
+    login.assert_redirect_to("/").assert_authenticated();
+    let remember = login
+        .cookie("remember_web")
+        .expect("a remembered login sets the remember cookie");
+
+    assert_eq!(
+        user(ADMIN.0).await?.remember_token,
+        Some(php_token),
+        "remembering a user keeps the token already in users.remember_token"
+    );
+
+    // Only the remember cookie, as after the session expires.
+    app.get("/admin").cookie("remember_web", &remember).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test(app = compat_app)]
+async fn only_admins_open_the_admin_panel(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let admin = app
+        .post("/login")
+        .form([("email", ADMIN.0), ("password", ADMIN.1)])
+        .await;
+    let member = app
+        .post("/login")
+        .form([("email", MEMBER.0), ("password", MEMBER.1)])
+        .await;
+
+    for page in ADMIN_PAGES {
+        app.get(page).with_cookies_from(&admin).await.assert_ok();
+        app.get(page).with_cookies_from(&member).await.assert_forbidden();
+        app.get(page).await.assert_redirect_to("/login");
+    }
+
+    Ok(())
+}
+
+/// A raised bcrypt cost rehashes the PHP hash on login. scripts/compat/test.sh then checks with
+/// PHP's own `password_verify` that the PHP app still accepts the new hash.
+#[laravel::test(app = compat_app_with_cost_13)]
+async fn a_rehash_writes_a_hash_php_reads(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let email = "unverified@518.codes";
+    assert!(user(email).await?.password.as_str().starts_with("$2y$12$"));
+
+    app.post("/login")
+        .form([("email", email), ("password", MEMBER.1)])
+        .await
+        .assert_authenticated();
+
+    let rehashed = user(email).await?.password;
+    assert!(
+        rehashed.as_str().starts_with("$2y$13$"),
+        "the rehash keeps PHP's $2y$ prefix"
+    );
+    assert!(laravel::hash::check(MEMBER.1, &rehashed).await);
+
+    Ok(())
+}
+
+/// Every model decodes the PHP app's rows, and its times are Capital Region wall-clock times.
+#[laravel::test(app = compat_app)]
+async fn the_models_read_the_php_rows(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let (fixture_now, instant) = fixture_clock()?;
+    assert_eq!(
+        fixture_now.timestamp(),
+        instant,
+        "LocalDateTime reads wall-clock time in America/New_York"
+    );
+    app.travel_to(instant);
+
+    let users = User::query()
+        .with((User::skills, User::experiences, User::projects))
+        .get()
+        .await?;
+    assert_eq!(users.len(), 7);
+    let grace = users
+        .iter()
+        .find(|user| user.username.as_deref() == Some("grace"))
+        .unwrap();
+    assert!(!grace.is_admin);
+    assert_eq!(
+        grace.created_at, fixture_now,
+        "PHP wrote created_at as New York wall-clock time"
+    );
+    assert_eq!(grace.skills.len(), 3);
+    assert!(!grace.experiences.is_empty() && !grace.projects.is_empty());
+    let preferences = grace.notification_preferences();
+    assert!(!preferences.rsvp_confirmation && preferences.announcements);
+    assert_eq!(preferences.reminder_timing, ["24h"]);
+    let dennis = users
+        .iter()
+        .find(|user| user.username.as_deref() == Some("dennis"))
+        .unwrap();
+    assert_eq!(dennis.stored_notification_preferences, None);
+    assert!(dennis.notification_preferences().reminders_enabled);
+    let ada = users
+        .iter()
+        .find(|user| user.username.as_deref() == Some("ada"))
+        .unwrap();
+    assert!(ada.is_admin && ada.email_verified_at.is_some());
+    let una = users
+        .iter()
+        .find(|user| user.username.as_deref() == Some("una"))
+        .unwrap();
+    assert!(una.email_verified_at.is_none());
+
+    let meetups = Meetup::query()
+        .with((Meetup::tags, Meetup::rsvps, Meetup::schedule_items, Meetup::images))
+        .get()
+        .await?;
+    assert_eq!(meetups.len(), 15);
+    let by_status = |status| meetups.iter().filter(|meetup| meetup.status == status).count();
+    assert_eq!(
+        [MeetupStatus::Published, MeetupStatus::Draft, MeetupStatus::Cancelled].map(by_status),
+        [11, 2, 2]
+    );
+    let live = meetups
+        .iter()
+        .find(|meetup| meetup.slug == "live-monthly-build-night")
+        .unwrap();
+    assert!(
+        live.is_in_progress(),
+        "a timezone mistake would end this meetup hours early"
+    );
+    assert_eq!(live.schedule_items.len(), 4);
+    assert_eq!(live.images.len(), 2);
+    let happy_hour = meetups
+        .iter()
+        .find(|meetup| meetup.slug == "wednesday-happy-hour")
+        .unwrap();
+    assert_eq!(happy_hour.latitude_f64(), Some(42.6527));
+    assert!(!happy_hour.has_ended() && !happy_hour.tags.is_empty() && !happy_hour.rsvps.is_empty());
+    let no_end = meetups
+        .iter()
+        .find(|meetup| meetup.slug == "summer-rooftop-meetup")
+        .unwrap();
+    assert!(no_end.ends_at.is_none() && no_end.has_ended());
+
+    let upcoming = Meetup::query()
+        .filter(Meetup::is_published() & Meetup::is_upcoming())
+        .count()
+        .await?;
+    let past = Meetup::query()
+        .filter(Meetup::is_published() & Meetup::is_past())
+        .count()
+        .await?;
+    assert_eq!(
+        (upcoming, past),
+        (7, 4),
+        "six future meetups and the live one are upcoming"
+    );
+
+    let rsvps = Rsvp::all().await?;
+    assert!(rsvps.iter().any(|rsvp| rsvp.user_id.is_some()) && rsvps.iter().any(|rsvp| rsvp.user_id.is_none()));
+    assert!(rsvps.iter().any(|rsvp| rsvp.reminder_24h_sent_at.is_some()));
+    assert_eq!(Skill::all().await?.len(), 12);
+    assert_eq!(Tag::all().await?.len(), 8);
+    assert!(!Experience::all().await?.is_empty() && !Project::all().await?.is_empty());
+    assert_eq!(MeetupScheduleItem::all().await?.len(), 6 * 4);
+    assert!(Image::all().await?.iter().all(|image| image.imageable_id > 0));
+
+    let token = PersonalAccessToken::find_by_bearer("1|compat-admin-token-0000000000000000000000000")
+        .await?
+        .expect("Sanctum tokens from the PHP app resolve");
+    assert_eq!(token.tokenable_id, ada.id);
+    assert!(!token.is_expired());
+    assert!(PersonalAccessToken::find_by_bearer("1|wrong").await?.is_none());
+    let expired = PersonalAccessToken::find_by_bearer("3|compat-linus-token-0000000000000000000000000").await?;
+    assert!(expired.is_some_and(|token| token.is_expired()));
+
+    Ok(())
+}
+
+/// The models write the PHP app's formats: New York wall-clock timestamps, the enum strings,
+/// NUMERIC coordinates, and `json` (not `jsonb`) notification preferences.
+#[laravel::test(app = compat_app)]
+async fn the_models_write_values_the_php_app_reads(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let (_, instant) = fixture_clock()?;
+    app.travel_to(instant);
+
+    let mut grace = user(MEMBER.0).await?;
+    let preferences = NotificationPreferences {
+        rsvp_confirmation: true,
+        announcements: false,
+        reminders_enabled: true,
+        reminder_timing: vec!["24h".into(), "1h".into()],
+    };
+    update!(grace {
+        stored_notification_preferences: Some(preferences)
+    })
+    .await?;
+    let mut meetup = Meetup::first_where(Meetup::slug.eq("wednesday-happy-hour"))
+        .await?
+        .unwrap();
+    update!(meetup {
+        status: MeetupStatus::Cancelled,
+        latitude: Some("42.1234567".parse::<Decimal>()?),
+        longitude: Some("-73.7654321".parse::<Decimal>()?),
+    })
+    .await?;
+
+    let rows = db::query!(
+        "SELECT CAST(u.notification_preferences AS TEXT) AS preferences, CAST(u.updated_at AS TEXT) AS updated_at,
+            m.status, CAST(m.latitude AS TEXT) AS latitude, CAST(m.longitude AS TEXT) AS longitude
+        FROM users u, meetups m WHERE u.id = {grace.id} AND m.id = {meetup.id}"
+    )
+    .select()
+    .await?;
+    let row = &rows[0];
+    let stored: serde_json::Value = serde_json::from_str(&row.try_get::<String>("preferences")?)?;
+    assert_eq!(
+        stored,
+        serde_json::json!({
+            "rsvp_confirmation": true, "announcements": false,
+            "reminders_enabled": true, "reminder_timing": ["24h", "1h"],
+        })
+    );
+    // Laravel stamps `updated_at` with a UTC `Timestamp`. PostgreSQL connections run in New York
+    // time (src/config/database.rs), so it lands as the PHP app's wall-clock time. SQLite, which
+    // only local development uses, has no session time zone and keeps Laravel's UTC text.
+    let stamped = row.try_get::<String>("updated_at")?;
+    if std::env::var("COMPAT_DATABASE_URL").unwrap().starts_with("sqlite:") {
+        assert_eq!(stamped, instant.to_string().replace('Z', "+00:00"));
+    } else {
+        assert_eq!(
+            stamped,
+            std::env::var("COMPAT_FIXTURE_NOW").unwrap(),
+            "PHP reads updated_at as New York time"
+        );
+    }
+    assert_eq!(row.try_get::<String>("status")?, "cancelled");
+    assert_eq!(row.try_get::<String>("latitude")?, "42.1234567");
+    assert_eq!(row.try_get::<String>("longitude")?, "-73.7654321");
+
+    Ok(())
+}
+
+/// The fixture's clock, as a wall-clock time and as the instant `date` computed for it in
+/// America/New_York, so a timezone mistake in the models can't cancel itself out.
+fn fixture_clock() -> laravel::Result<(LocalDateTime, laravel::time::Timestamp)> {
+    let now = std::env::var("COMPAT_FIXTURE_NOW").expect("scripts/compat/test.sh sets COMPAT_FIXTURE_NOW");
+    let epoch: i64 = std::env::var("COMPAT_FIXTURE_EPOCH")
+        .expect("scripts/compat/test.sh sets COMPAT_FIXTURE_EPOCH")
+        .parse()?;
+    Ok((
+        LocalDateTime(now.replace(' ', "T").parse()?),
+        laravel::time::Timestamp::from_second(epoch)?,
+    ))
+}
+
+async fn user(email: &str) -> laravel::Result<User> {
+    User::first_where(User::email.eq(email))
+        .await?
+        .ok_or_else(|| laravel::abort(404))
+}
+
+/// The `migrations` table: each recorded migration and its batch.
+async fn ran() -> laravel::Result<BTreeMap<String, i64>> {
+    let rows = db::query!("SELECT migration, batch FROM migrations").select().await?;
+    rows.iter()
+        .map(|row| Ok((row.try_get("migration")?, row.try_get("batch")?)))
+        .collect()
+}
+
+fn migration_files() -> BTreeSet<String> {
+    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/database/migrations");
+    std::fs::read_dir(directory)
+        .expect("database/migrations exists")
+        .filter_map(|entry| {
+            let name = entry.ok()?.file_name().into_string().ok()?;
+            name.strip_suffix(".rs").map(str::to_owned)
+        })
+        .collect()
+}
+
+/// Every table the PHP app owns, as its columns, indexes, and foreign keys.
+async fn php_schema() -> laravel::Result<BTreeMap<String, Vec<String>>> {
+    let connection = db::default_connection()?;
+    let mut schema = BTreeMap::new();
+    for table in php_tables().await? {
+        let mut lines = Vec::new();
+        for column in connection.schema().columns(&table).await? {
+            lines.push(format!(
+                "column {} {} nullable={} default={:?} auto_increment={}",
+                column.name, column.type_name, column.nullable, column.default, column.auto_increment
+            ));
+        }
+        let mut indexes: Vec<_> = connection
+            .schema()
+            .indexes(&table)
+            .await?
+            .into_iter()
+            .map(|index| {
+                format!(
+                    "index {} {:?} unique={} primary={}",
+                    index.name, index.columns, index.unique, index.primary
+                )
+            })
+            .collect();
+        indexes.sort();
+        lines.extend(indexes);
+        let mut foreign_keys: Vec<_> = connection
+            .schema()
+            .foreign_keys(&table)
+            .await?
+            .into_iter()
+            .map(|key| {
+                format!(
+                    "foreign {:?} {:?} -> {}{:?} on_update={:?} on_delete={:?}",
+                    key.name, key.columns, key.foreign_table, key.foreign_columns, key.on_update, key.on_delete
+                )
+            })
+            .collect();
+        foreign_keys.sort();
+        lines.extend(foreign_keys);
+        schema.insert(table, lines);
+    }
+    Ok(schema)
+}
+
+async fn row_counts() -> laravel::Result<BTreeMap<String, u64>> {
+    let connection = db::default_connection()?;
+    let mut counts = BTreeMap::new();
+    for table in php_tables().await? {
+        let count = connection.table(table.as_str()).count().await?;
+        counts.insert(table, count);
+    }
+    Ok(counts)
+}
+
+async fn php_tables() -> laravel::Result<Vec<String>> {
+    let tables = db::default_connection()?.schema().tables().await?;
+    Ok(tables
+        .into_iter()
+        .map(|table| table.name)
+        .filter(|name| !name.starts_with("rust_") && name != "migrations" && !name.starts_with("sqlite_"))
+        .collect())
+}

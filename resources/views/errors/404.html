@@ -1,0 +1,30 @@
+{% extends "layouts.app" %}
+
+{% block title %}404 · not found · 518.codes{% endblock %}
+
+{% block styles %}
+        .err-page { max-width: 760px; margin: 0 auto; padding: 96px 32px 0; }
+        .err-code { font-family: var(--font-display); font-size: 160px; line-height: 0.85; color: var(--accent); margin: 0; }
+        .err-page h1 { font-size: 40px; letter-spacing: -0.02em; margin: 16px 0 12px; font-weight: 800; }
+        .err-page p { color: var(--fg-dim); font-size: 16px; line-height: 1.6; max-width: 52ch; margin: 0 0 32px; }
+        .err-cmd { color: var(--fg-mute); font-size: 13px; margin-bottom: 8px; }
+        @media (max-width: 640px) {
+            .err-page { padding: 56px 20px 0; }
+            .err-code { font-size: 112px; }
+            .err-page h1 { font-size: 30px; }
+        }
+{% endblock %}
+
+{% block content %}
+<div class="err-page">
+    <div class="kicker">// error</div>
+    <p class="err-code">404</p>
+    <h1>Page not found</h1>
+    <div class="err-cmd">$ cd {{ current_path }}<br>bash: cd: {{ current_path }}: No such file or directory</div>
+    <p>That page doesn't exist, or it moved. Try the events list, or head back home.</p>
+    <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+        <a href="/" class="btn btn-primary">cd ~ →</a>
+        <a href="/events" class="btn btn-secondary">upcoming events</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,108 @@
+{#- `nav_section` and `auth_user` come from the share_layout middleware. -#}
+<nav class="nav">
+    <a href="/" class="nav-brand">
+        <span class="dollar">$</span>518<span class="dot">.</span>codes
+    </a>
+    <ul class="nav-links">
+        <li><a href="/events"{% if nav_section == "events" %} class="active"{% endif %}>events</a></li>
+        <li><a href="/members"{% if nav_section == "members" %} class="active"{% endif %}>members</a></li>
+        <li><a href="/#about">about</a></li>
+        <li><a href="{{ url("/host") }}"{% if nav_section == "host" %} class="active"{% endif %}>host</a></li>
+    </ul>
+    <div style="display: flex; align-items: center; gap: 12px;">
+        <div class="nav-desktop-actions">
+            {% if auth_user %}
+                <a href="/members/{{ auth_user.username }}" class="nav-links" style="color: var(--fg-dim); text-decoration: none; font-size: 14px;">{{ auth_user.username }}</a>
+                <form method="POST" action="{{ url("/logout") }}" style="margin: 0;">
+                    {{ csrf_field() }}
+                    <button type="submit" class="btn btn-ghost" style="padding: 8px 16px; font-size: 12px;">LOGOUT</button>
+                </form>
+            {% else %}
+                <a href="{{ url("/login") }}" class="btn btn-ghost" style="padding: 8px 16px; font-size: 12px; letter-spacing: 0.12em;">LOGIN</a>
+                <a href="{{ url("/register") }}" class="btn btn-primary" style="padding: 8px 16px; font-size: 12px; letter-spacing: 0.12em;">REGISTER →</a>
+            {% endif %}
+            <a href="{{ discord_url }}" target="_blank" rel="noopener" class="btn btn-primary" style="padding: 8px 16px; font-size: 12px; letter-spacing: 0.12em;">
+                JOIN DISCORD →
+            </a>
+        </div>
+        <button
+            class="nav-hamburger"
+            id="nav-hamburger"
+            aria-expanded="false"
+            aria-label="Open menu"
+            onclick="navOpen()"
+        >
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </div>
+</nav>
+
+<div class="nav-overlay" id="nav-overlay" role="dialog" aria-modal="true" aria-label="Navigation menu">
+    <div class="nav-overlay-header">
+        <a href="/" class="nav-brand">
+            <span class="dollar">$</span>518<span class="dot">.</span>codes
+        </a>
+        <button class="nav-overlay-close" onclick="navClose()" aria-label="Close menu">✕</button>
+    </div>
+    <div class="nav-overlay-links">
+        <a href="/events"{% if nav_section == "events" %} class="active"{% endif %} onclick="navClose()">
+            <span class="prefix">›</span>events
+        </a>
+        <a href="/members"{% if nav_section == "members" %} class="active"{% endif %} onclick="navClose()">
+            <span class="prefix">›</span>members
+        </a>
+        <a href="/#about" onclick="navClose()">
+            <span class="prefix">›</span>about
+        </a>
+        <a href="{{ url("/host") }}"{% if nav_section == "host" %} class="active"{% endif %} onclick="navClose()">
+            <span class="prefix">›</span>host an event
+        </a>
+    </div>
+    <div class="nav-overlay-auth">
+        {% if auth_user %}
+            <a href="/members/{{ auth_user.username }}" onclick="navClose()">
+                <span class="prefix">›</span>{{ auth_user.username }}
+            </a>
+            <a href="{{ url("/logout") }}"
+               onclick="event.preventDefault(); navClose(); document.getElementById('nav-logout-form').submit();">
+                <span class="prefix">›</span>logout
+            </a>
+            <form id="nav-logout-form" method="POST" action="{{ url("/logout") }}" style="display: none;">{{ csrf_field() }}</form>
+        {% else %}
+            <a href="{{ url("/login") }}" onclick="navClose()">
+                <span class="prefix">›</span>login
+            </a>
+            <a href="{{ url("/register") }}" onclick="navClose()">
+                <span class="prefix">›</span>register
+            </a>
+        {% endif %}
+        <a href="{{ discord_url }}" target="_blank" rel="noopener" onclick="navClose()">
+            <span class="prefix">›</span>join discord
+        </a>
+    </div>
+</div>
+
+<script>
+    var navOverlay = document.getElementById('nav-overlay');
+    var navHamburger = document.getElementById('nav-hamburger');
+
+    function navOpen() {
+        navOverlay.classList.add('is-open');
+        requestAnimationFrame(function() { navOverlay.classList.add('is-visible'); });
+        navHamburger.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function navClose() {
+        navOverlay.classList.remove('is-visible');
+        navHamburger.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow = '';
+        setTimeout(function() { navOverlay.classList.remove('is-open'); }, 200);
+    }
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && navOverlay.classList.contains('is-open')) { navClose(); }
+    });
+</script>
