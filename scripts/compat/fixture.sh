@@ -14,6 +14,7 @@
 #   database `website_fixture`            on the local PostgreSQL server
 #   storage/compat/fixture-pgsql.sql      a dump of that database
 #   storage/compat/fixture.json           FIXTURE_NOW, the logins, and the API tokens
+#   storage/app/public/meetups/*.jpg      the seeded meetup photos, in each app's public disk
 #
 # Set FIXTURE_NOW (e.g. "2026-12-04 15:00:00", America/New_York) to reproduce a fixture exactly;
 # by default it is the start of the current hour, so upcoming, past, and in-progress meetups are
@@ -29,6 +30,14 @@ engines="${1:-all}"
 
 ensure_php_checkout
 cp "$repo/tests/compat/php/CompatSeeder.php" "$php_dir/database/seeders/CompatSeeder.php"
+
+# The seeder's `images.path` values (meetups/<slug>-<order>.jpg) are on the public disk of both
+# apps, which each serves at /storage: the PHP app through `storage:link`, the Rust app itself.
+for app_storage in "$php_dir/storage/app/public" "$repo/storage/app/public"; do
+    mkdir -p "$app_storage/meetups"
+    cp "$repo"/tests/fixtures/images/meetups/*.jpg "$app_storage/meetups/"
+done
+[ -e "$php_dir/public/storage" ] || php_env sqlite /dev/null php artisan storage:link --no-interaction > /dev/null
 
 export FIXTURE_NOW="${FIXTURE_NOW:-$(TZ=America/New_York date '+%Y-%m-%d %H:00:00')}"
 mkdir -p "$out"
