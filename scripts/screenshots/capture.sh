@@ -77,4 +77,5 @@ pids+=($!)
 wait_for "http://127.0.0.1:$php_port/up" "$work/php.log"
 wait_for "http://127.0.0.1:$rust_port/up" "$work/rust.log"
 
-node "$repo/scripts/screenshots/capture.mjs" --php "http://127.0.0.1:$php_port" --rust "http://127.0.0.1:$rust_port" "$@"
+node "$repo/scripts/screenshots/capture.mjs" --php "http://127.0.0.1:$php_port" --rust "http://127.0.0.1:$rust_port" \
+    --php-db "$php_database" --rust-db "$rust_database" "$@"

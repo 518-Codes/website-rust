@@ -56,14 +56,20 @@ pub struct User {
 }
 
 impl User {
+    /// Where avatars are stored: the `public` disk, which is the bucket on Laravel Cloud, in the
+    /// directory the PHP app used.
+    pub const AVATAR_DISK: &'static str = "public";
+    pub const AVATAR_DIRECTORY: &'static str = "avatars";
+
     /// The member's preferences, with the PHP app's defaults for a member who never saved any.
     pub fn notification_preferences(&self) -> NotificationPreferences {
         self.stored_notification_preferences.clone().unwrap_or_default()
     }
 
     /// The URL of the member's avatar, as the PHP views build it with `Storage::url`: from the
-    /// default disk (a Laravel Cloud bucket in production), or from the `public` disk, where new
-    /// uploads go, when the default disk has no public URL, as the `local` disk has none.
+    /// default disk (the Laravel Cloud bucket in production, which is also the `public` disk), or
+    /// from the `public` disk, where new uploads go, when the default disk has no public URL, as
+    /// the `local` disk has none. It doesn't check that the file exists.
     pub async fn avatar_url(&self) -> laravel::Result<Option<String>> {
         let Some(path) = self.avatar_path.as_deref() else {
             return Ok(None);
@@ -71,7 +77,7 @@ impl User {
 
         match laravel::storage::default_disk()?.url(path).await {
             Ok(url) => Ok(Some(url)),
-            Err(_) => Ok(Some(laravel::storage::disk("public")?.url(path).await?)),
+            Err(_) => Ok(Some(laravel::storage::disk(Self::AVATAR_DISK)?.url(path).await?)),
         }
     }
 

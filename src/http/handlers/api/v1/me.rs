@@ -35,7 +35,9 @@ pub struct UpdateProfile {
 pub async fn show(Authenticated(mut user): Authenticated<User>) -> laravel::Result<PhpJson> {
     load_profile(&mut user).await?;
 
-    Ok(PhpJson(resources::wrap(resources::me(&user, true))))
+    let avatar_url = user.avatar_url().await?;
+
+    Ok(PhpJson(resources::wrap(resources::me(&user, avatar_url, true))))
 }
 
 pub async fn update(
@@ -45,5 +47,7 @@ pub async fn update(
     update!(user { ..input }).await?;
     load_profile(&mut user).await?;
 
-    Ok(PhpJson(resources::wrap(resources::me(&user, true))))
+    let avatar_url = user.avatar_url().await?;
+
+    Ok(PhpJson(resources::wrap(resources::me(&user, avatar_url, true))))
 }

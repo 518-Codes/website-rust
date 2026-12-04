@@ -33,6 +33,6 @@ pub async fn store(Valid(input): Valid<Register>) -> laravel::Result<Response> {
     .await?;
     let token = PersonalAccessToken::issue(&user, &input.device_name).await?;
 
-    let body = json!({ "token": token, "user": resources::me(&user, false) });
+    let body = json!({ "token": token, "user": resources::me(&user, None, false) });
     Ok(PhpJson(body).with_status(StatusCode::CREATED).into_response())
 }

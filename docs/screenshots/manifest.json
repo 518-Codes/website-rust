@@ -156,6 +156,16 @@
             "login": "guest"
         },
         {
+            "slug": "member-profile-avatar-missing",
+            "title": "Member profile, avatar file missing",
+            "area": "public",
+            "php_path": "/members/grace",
+            "rust_path": "/members/grace",
+            "login": "guest",
+            "setup": ["UPDATE users SET avatar_path = 'avatars/missing.png' WHERE username = 'grace'"],
+            "teardown": ["UPDATE users SET avatar_path = NULL WHERE username = 'grace'"]
+        },
+        {
             "slug": "member-profile-own",
             "title": "Member profile, own",
             "area": "member",

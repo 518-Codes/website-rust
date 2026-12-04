@@ -28,7 +28,11 @@ pub async fn store(Valid(input): Valid<Login>) -> laravel::Result<PhpJson> {
     };
     let token = PersonalAccessToken::issue(&user, &input.device_name).await?;
 
-    Ok(PhpJson(json!({ "token": token, "user": resources::me(&user, false) })))
+    let avatar_url = user.avatar_url().await?;
+
+    Ok(PhpJson(
+        json!({ "token": token, "user": resources::me(&user, avatar_url, false) }),
+    ))
 }
 
 /// The guard already found the token, so the bearer value names one.
