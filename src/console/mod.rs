@@ -9,8 +9,6 @@ fn schedule(schedule: &mut Schedule) {
     // Overlap and one-runner locks live in the cache, so they need a store every process shares...
     schedule.use_cache("database");
 
-    schedule.command("inspire").hourly();
-
     for timing in ["24h", "1h"] {
         schedule
             .command(format!("notifications:send-reminders --timing={timing}"))
