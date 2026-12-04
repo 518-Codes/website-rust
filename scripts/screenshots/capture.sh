@@ -4,10 +4,10 @@
 #   scripts/screenshots/capture.sh [--shots before|after|before,after] [slug ...]
 #
 # It builds a fresh SQLite fixture with the PHP app (scripts/compat/fixture.sh, FIXTURE_NOW = the
-# current hour, so the in-progress meetup is in progress), then serves that one database with both
-# sites: the PHP app at the pinned commit (`php artisan serve`, before) and the Rust app
-# (scripts/dev/serve.sh, after). The PHP app keeps its sessions in `sessions` and the Rust app in
-# `rust_sessions`, so they share the file safely. scripts/screenshots/capture.mjs then saves
+# current hour, so the in-progress meetup is in progress), then serves a copy of it to each site:
+# the PHP app at the pinned commit (`php artisan serve`, before) and the Rust app
+# (scripts/dev/serve.sh, after). Each site gets its own copy, so a page whose `steps` submit a form
+# (an RSVP, say) changes only that site's data, the same way on both. scripts/screenshots/capture.mjs then saves
 # docs/screenshots/<slug>/{before,after}-{desktop,mobile}.png, full page, each under 500 KB.
 #
 # Pass slugs to capture only those pages, and `--shots after` to recapture only the Rust site.
@@ -26,7 +26,10 @@ mkdir -p "$work"
 echo "==> Building the screenshot fixture"
 COMPAT_OUT="$work" "$repo/scripts/compat/fixture.sh" sqlite > "$work/fixture.log" 2>&1 \
     || { cat "$work/fixture.log" >&2; exit 1; }
-database="$work/fixture.sqlite"
+php_database="$work/php.sqlite"
+rust_database="$work/rust.sqlite"
+cp "$work/fixture.sqlite" "$php_database"
+cp "$work/fixture.sqlite" "$rust_database"
 
 [ -f "$php_dir/public/build/manifest.json" ] || (cd "$php_dir" && npm ci --silent && npm run build --silent)
 
@@ -48,10 +51,10 @@ wait_for() {
 }
 
 echo "==> Starting the PHP site on :$php_port and the Rust site on :$rust_port"
-php_env sqlite "$database" env APP_URL="http://127.0.0.1:$php_port" PHP_CLI_SERVER_WORKERS=4 \
+php_env sqlite "$php_database" env APP_URL="http://127.0.0.1:$php_port" PHP_CLI_SERVER_WORKERS=4 \
     php artisan serve --host=127.0.0.1 --port="$php_port" > "$work/php.log" 2>&1 &
 pids+=($!)
-PORT="$rust_port" WEBSITE_DB="$database" PUBLIC_URL="http://127.0.0.1:$rust_port" \
+PORT="$rust_port" WEBSITE_DB="$rust_database" PUBLIC_URL="http://127.0.0.1:$rust_port" \
     "$repo/scripts/dev/serve.sh" > "$work/rust.log" 2>&1 &
 pids+=($!)
 wait_for "http://127.0.0.1:$php_port/up" "$work/php.log"

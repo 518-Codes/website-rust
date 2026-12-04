@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 
 use laravel::prelude::*;
 use laravel::time::tz::TimeZone;
-use laravel::time::{Timestamp, ZonedDateTime, civil};
+use laravel::time::{Timestamp, Unit, ZonedDateTime, civil};
 use serde::{Serialize, Serializer};
 
 /// The PHP app's `app.timezone`. It writes every date and time column in this zone.
@@ -51,6 +51,41 @@ impl LocalDateTime {
     pub fn iso8601(&self) -> String {
         self.zoned().strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
     }
+    /// The wall-clock time in a strftime format, such as `%-I:%M %P` for PHP's `g:i a`.
+    pub fn format(&self, format: &str) -> String {
+        self.zoned().strftime(format).to_string()
+    }
+
+    /// How long ago or from now this is, as Carbon's `diffForHumans()` says it.
+    pub fn diff_for_humans(&self) -> String {
+        diff_for_humans(&self.zoned(), &laravel::now().with_time_zone(zone()))
+    }
+}
+
+/// Carbon's `diffForHumans()`: the largest whole calendar unit between the two moments, such as
+/// "2 days from now" or "3 weeks ago". Carbon truncates rather than rounds, and counts the days
+/// left over after whole months in weeks.
+pub fn diff_for_humans(moment: &ZonedDateTime, now: &ZonedDateTime) -> String {
+    let future = moment > now;
+    let (earlier, later) = if future { (now, moment) } else { (moment, now) };
+    let span = earlier
+        .until((Unit::Year, later))
+        .expect("the difference between two meetup times is in range");
+    let days = i64::from(span.get_days());
+    let units = [
+        (i64::from(span.get_years()), "year"),
+        (i64::from(span.get_months()), "month"),
+        (days / 7, "week"),
+        (days % 7, "day"),
+        (i64::from(span.get_hours()), "hour"),
+        (span.get_minutes(), "minute"),
+        (span.get_seconds(), "second"),
+    ];
+    let (count, unit) = units.into_iter().find(|(count, _)| *count > 0).unwrap_or((0, "second"));
+    let plural = if count == 1 { "" } else { "s" };
+    let direction = if future { "from now" } else { "ago" };
+
+    format!("{count} {unit}{plural} {direction}")
 }
 
 impl From<Timestamp> for LocalDateTime {
@@ -121,6 +156,22 @@ mod tests {
 
         assert_eq!(winter.iso8601(), "2026-12-04T18:30:00-05:00");
         assert_eq!(summer.iso8601(), "2026-07-04T08:05:09-04:00");
+    }
+
+    #[test]
+    fn it_says_how_far_away_a_moment_is_like_carbon() {
+        let now = LocalDateTime("2026-12-04T01:00:00".parse().unwrap()).zoned();
+        let at = |wall_clock: &str| LocalDateTime(wall_clock.parse().unwrap()).zoned();
+
+        assert_eq!(diff_for_humans(&at("2026-12-06T18:30:00"), &now), "2 days from now");
+        assert_eq!(diff_for_humans(&at("2026-12-05T18:30:00"), &now), "1 day from now");
+        assert_eq!(diff_for_humans(&at("2026-12-20T18:30:00"), &now), "2 weeks from now");
+        assert_eq!(diff_for_humans(&at("2027-01-18T18:30:00"), &now), "1 month from now");
+        assert_eq!(diff_for_humans(&at("2026-12-04T00:00:00"), &now), "1 hour ago");
+        assert_eq!(diff_for_humans(&at("2026-09-25T18:30:00"), &now), "2 months ago");
+        assert_eq!(diff_for_humans(&at("2026-11-24T18:30:00"), &now), "1 week ago");
+        assert_eq!(diff_for_humans(&at("2027-01-03T18:30:00"), &now), "4 weeks from now");
+        assert_eq!(diff_for_humans(&now, &now), "0 seconds ago");
     }
 
     #[test]

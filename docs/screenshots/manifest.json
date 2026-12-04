@@ -25,7 +25,7 @@
             "title": "Events",
             "area": "public",
             "php_path": "/events",
-            "rust_path": null,
+            "rust_path": "/events",
             "login": "guest"
         },
         {
@@ -33,7 +33,7 @@
             "title": "Event: upcoming",
             "area": "public",
             "php_path": "/events/wednesday-happy-hour",
-            "rust_path": null,
+            "rust_path": "/events/wednesday-happy-hour",
             "login": "guest"
         },
         {
@@ -41,7 +41,7 @@
             "title": "Event: in progress",
             "area": "public",
             "php_path": "/events/live-monthly-build-night",
-            "rust_path": null,
+            "rust_path": "/events/live-monthly-build-night",
             "login": "guest"
         },
         {
@@ -49,7 +49,7 @@
             "title": "Event: past",
             "area": "public",
             "php_path": "/events/postgres-deep-dive",
-            "rust_path": null,
+            "rust_path": "/events/postgres-deep-dive",
             "login": "guest"
         },
         {
@@ -57,7 +57,7 @@
             "title": "Event: past, no end time",
             "area": "public",
             "php_path": "/events/summer-rooftop-meetup",
-            "rust_path": null,
+            "rust_path": "/events/summer-rooftop-meetup",
             "login": "guest"
         },
         {
@@ -65,8 +65,71 @@
             "title": "Host an event",
             "area": "public",
             "php_path": "/host",
-            "rust_path": null,
+            "rust_path": "/host",
             "login": "guest"
+        },
+        {
+            "slug": "event-rsvp-invalid",
+            "title": "Event: RSVP without a name or email",
+            "area": "public",
+            "php_path": "/events/wednesday-happy-hour",
+            "rust_path": "/events/wednesday-happy-hour",
+            "login": "guest",
+            "steps": [["click", ".manifest-rsvp-form .btn-primary"]]
+        },
+        {
+            "slug": "event-rsvp-duplicate",
+            "title": "Event: RSVP with an email already going",
+            "area": "public",
+            "php_path": "/events/wednesday-happy-hour",
+            "rust_path": "/events/wednesday-happy-hour",
+            "login": "guest",
+            "steps": [
+                ["fill", ".manifest-input[placeholder=\"your name\"]", "Grace Hopper"],
+                ["fill", ".manifest-input[placeholder=\"your email\"]", "grace@518.codes"],
+                ["click", ".manifest-rsvp-form .btn-primary"]
+            ]
+        },
+        {
+            "slug": "event-rsvp-success",
+            "title": "Event: RSVP saved, account offered",
+            "area": "public",
+            "php_path": "/events/hacktoberfest-kickoff",
+            "rust_path": "/events/hacktoberfest-kickoff",
+            "login": "guest",
+            "steps": [
+                ["fill", ".manifest-input[placeholder=\"your name\"]", "Katherine Johnson"],
+                ["fill", ".manifest-input[placeholder=\"your email\"]", "katherine@example.com"],
+                ["click", ".manifest-rsvp-form .btn-primary"]
+            ]
+        },
+        {
+            "slug": "host-invalid",
+            "title": "Host an event: missing fields",
+            "area": "public",
+            "php_path": "/host",
+            "rust_path": "/host",
+            "login": "guest",
+            "steps": [["click", ".host-form button[type=\"submit\"]"]]
+        },
+        {
+            "slug": "host-submitted",
+            "title": "Host an event: proposal received",
+            "area": "public",
+            "php_path": "/host",
+            "rust_path": "/host",
+            "login": "guest",
+            "steps": [
+                ["fill", "#title", "Albany Rust Night"],
+                ["fill", "#location", "Troy Public Library, 100 2nd St, Troy, NY"],
+                [
+                    "eval",
+                    "var d = document.querySelector('#proposed_date'); d.value = '2027-06-15T18:30'; d.dispatchEvent(new Event('input', { bubbles: true })); d.dispatchEvent(new Event('change', { bubbles: true }))"
+                ],
+                ["fill", "#description", "A casual evening about Rust and systems programming."],
+                ["fill", "#contact_email", "organiser@example.com"],
+                ["click", ".host-form button[type=\"submit\"]"]
+            ]
         },
         {
             "slug": "members",

@@ -5,7 +5,8 @@
 //
 // Each page is captured full page at every viewport in the manifest into
 // docs/screenshots/<slug>/{before,after}-{desktop,mobile}.png: before from the PHP site's
-// `php_path`, after from the Rust site's `rust_path` (skipped while it is null). Pages that need a
+// `php_path`, after from the Rust site's `rust_path` (skipped while it is null), each after the
+// page's optional `steps`, agent-browser commands such as ["fill", "#title", "Rust Night"]. Pages that need a
 // login share one browser session per site and login, which logs in once through that site's
 // own login code with the fixture's credentials.
 import { execFileSync } from 'node:child_process';
@@ -106,6 +107,14 @@ for (const shot of options.shots) {
                     browser(session, 'set', 'media', ...(page.area === 'map' ? ['dark', 'reduced-motion'] : ['light']));
                     browser(session, 'open', `${site.base}${site.path(page)}`);
                     browser(session, 'wait', '--load', 'networkidle');
+                    // A state behind a form, such as a validation error: fill fields and click, the
+                    // same selectors on both sites.
+                    for (const step of page.steps ?? []) {
+                        browser(session, ...step);
+                        browser(session, 'wait', '--load', 'networkidle');
+                    }
+                    // A full-page shot of a scrolled page repeats the sticky nav mid-page.
+                    if (page.steps) browser(session, 'eval', 'window.scrollTo(0, 0)');
                     // Let typing effects, fonts, and map tiles settle.
                     browser(session, 'wait', '1500');
                     const raw = `${file}.raw.png`;

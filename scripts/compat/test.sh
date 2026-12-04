@@ -5,7 +5,8 @@
 #
 # Build the fixture first with scripts/compat/fixture.sh (it reuses the PHP checkout). Each
 # engine gets its own restored copy (storage/compat/compat_test.sqlite, or database
-# `website_compat_test`), because the tests migrate it and log in. On PostgreSQL it first checks
+# `website_compat_test`), because the tests migrate it and log in, and a second one
+# (`compat_write`) for the tests that write through HTTP requests. On PostgreSQL it first checks
 # that the fixture still matches tests/fixtures/production-schema.sql. Afterwards it checks with PHP's
 # own password_verify that the hash the Rust app rehashed still works for the PHP app.
 set -euo pipefail
@@ -31,7 +32,10 @@ for engine in $engines; do
             || { echo "    the fixture no longer matches the production schema" >&2; exit 1; }
     fi
     if [ "$engine" = sqlite ]; then url="$(restore sqlite compat_test)"; else url="$(restore "$engine" website_compat_test)"; fi
-    COMPAT_REQUIRED=1 COMPAT_DATABASE_URL="$url" COMPAT_FIXTURE_NOW="$fixture_now" COMPAT_FIXTURE_EPOCH="$fixture_epoch" \
+    # Requests can't join a test's transaction, so tests that write through HTTP get their own copy.
+    if [ "$engine" = sqlite ]; then write_url="$(restore sqlite compat_write)"; else write_url="$(restore "$engine" website_compat_write)"; fi
+    COMPAT_REQUIRED=1 COMPAT_DATABASE_URL="$url" COMPAT_WRITE_DATABASE_URL="$write_url" \
+        COMPAT_FIXTURE_NOW="$fixture_now" COMPAT_FIXTURE_EPOCH="$fixture_epoch" \
         cargo test --quiet --test compat -- --test-threads=4
 
     case "$engine" in

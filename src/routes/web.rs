@@ -4,7 +4,8 @@ use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    admin, api_docs, api_specification, code_of_conduct, home, map_events, region_map, session,
+    admin, api_docs, api_specification, code_of_conduct, event_accounts, event_calendars, event_rsvps, events, home,
+    host, map_events, region_map, session,
 };
 use crate::http::middleware::{HandleInertiaRequests, require_admin};
 
@@ -17,6 +18,15 @@ pub fn routes(route: &mut Router) {
     route.get("/api/map-events", map_events::index);
     route.get("/api/docs", api_docs::show);
     route.get("/api/docs.json", api_specification::show);
+
+    route.get("/events", events::index);
+    route.get("/events/{slug}", events::show);
+    route.get("/events/{slug}/ics", event_calendars::show);
+    route.post("/events/{slug}/rsvp", event_rsvps::store);
+    route.post("/events/{slug}/account", event_accounts::store);
+    route.delete("/events/{slug}/account", event_accounts::destroy);
+    route.get("/host", host::create);
+    route.post("/host", host::store);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", session::create);
