@@ -355,34 +355,42 @@ async fn the_models_write_values_the_php_app_reads(app: Application) -> laravel:
     let (_, instant) = fixture_clock()?;
     app.travel_to(instant);
 
-    let mut grace = user(MEMBER.0).await?;
-    let preferences = NotificationPreferences {
-        rsvp_confirmation: true,
-        announcements: false,
-        reminders_enabled: true,
-        reminder_timing: vec!["24h".into(), "1h".into()],
-    };
-    update!(grace {
-        stored_notification_preferences: Some(preferences)
-    })
-    .await?;
-    let mut meetup = Meetup::first_where(Meetup::slug.eq("wednesday-happy-hour"))
-        .await?
-        .unwrap();
-    update!(meetup {
-        status: MeetupStatus::Cancelled,
-        latitude: Some("42.1234567".parse::<Decimal>()?),
-        longitude: Some("-73.7654321".parse::<Decimal>()?),
-    })
-    .await?;
+    // The other tests run alongside this one on the same database and count these rows, so the
+    // writes stay in a transaction that rolls back.
+    let mut transaction = db::begin().await?;
+    let rows = transaction
+        .scope(async |_| {
+            let mut grace = user(MEMBER.0).await?;
+            let preferences = NotificationPreferences {
+                rsvp_confirmation: true,
+                announcements: false,
+                reminders_enabled: true,
+                reminder_timing: vec!["24h".into(), "1h".into()],
+            };
+            update!(grace {
+                stored_notification_preferences: Some(preferences)
+            })
+            .await?;
+            let mut meetup = Meetup::first_where(Meetup::slug.eq("wednesday-happy-hour"))
+                .await?
+                .unwrap();
+            update!(meetup {
+                status: MeetupStatus::Cancelled,
+                latitude: Some("42.1234567".parse::<Decimal>()?),
+                longitude: Some("-73.7654321".parse::<Decimal>()?),
+            })
+            .await?;
 
-    let rows = db::query!(
-        "SELECT CAST(u.notification_preferences AS TEXT) AS preferences, CAST(u.updated_at AS TEXT) AS updated_at,
-            m.status, CAST(m.latitude AS TEXT) AS latitude, CAST(m.longitude AS TEXT) AS longitude
-        FROM users u, meetups m WHERE u.id = {grace.id} AND m.id = {meetup.id}"
-    )
-    .select()
-    .await?;
+            db::query!(
+                "SELECT CAST(u.notification_preferences AS TEXT) AS preferences, CAST(u.updated_at AS TEXT) AS updated_at,
+                    m.status, CAST(m.latitude AS TEXT) AS latitude, CAST(m.longitude AS TEXT) AS longitude
+                FROM users u, meetups m WHERE u.id = {grace.id} AND m.id = {meetup.id}"
+            )
+            .select()
+            .await
+        })
+        .await?;
+    transaction.rollback().await?;
     let row = &rows[0];
     let stored: serde_json::Value = serde_json::from_str(&row.try_get::<String>("preferences")?)?;
     assert_eq!(
