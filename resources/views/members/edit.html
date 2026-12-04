@@ -1,0 +1,395 @@
+{% extends "layouts.app" %}
+
+{% block styles %}
+        .edit-page { max-width: 760px; margin: 60px auto; padding: 0 32px 80px; }
+        .edit-box { border: 2px solid var(--fg); box-shadow: var(--shadow-2); }
+        .edit-head { background: var(--fg); color: var(--bg); padding: 8px 14px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; }
+        .edit-body { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+        .edit-section-title { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); font-weight: 700; padding-top: 8px; border-top: 1px solid var(--hairline); }
+        .edit-field { display: flex; flex-direction: column; gap: 4px; }
+        .edit-label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-mute); }
+        .edit-input {
+            padding: 8px 12px; border: 2px solid var(--fg); background: var(--bg);
+            color: var(--fg); font-family: var(--font-mono); font-size: 13px; outline: none;
+        }
+        .edit-input:focus { border-color: var(--accent); }
+        .edit-textarea { resize: vertical; min-height: 80px; }
+        .edit-error { font-size: 11px; color: var(--amber); margin-top: 2px; }
+        .skill-combobox { position: relative; }
+        .skill-selected { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; min-height: 0; }
+        .skill-chip-selected {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 2px 8px; border: 1.5px solid var(--accent);
+            font-size: 11px; color: var(--accent); letter-spacing: 0.04em;
+        }
+        .skill-chip-remove { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 14px; line-height: 1; padding: 0; margin-left: 2px; }
+        .skill-chip-remove:hover { color: var(--fg); }
+        .skill-dropdown {
+            position: absolute; top: 100%; left: 0; right: 0; z-index: 50;
+            background: var(--surface); border: 2px solid var(--fg); border-top: none;
+            max-height: 200px; overflow-y: auto;
+        }
+        .skill-option {
+            padding: 8px 12px; font-size: 13px; cursor: pointer; color: var(--fg-dim);
+        }
+        .skill-option:hover, .skill-option.active { background: var(--accent); color: var(--bg); }
+        .skill-option-create { color: var(--fg-mute); font-style: italic; }
+        .skill-option-create:hover, .skill-option-create.active { background: var(--surface-2); color: var(--accent); font-style: normal; }
+
+        .entry-card { border: 1px solid var(--hairline); padding: 16px; display: flex; flex-direction: column; gap: 12px; position: relative; }
+        .entry-card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .entry-remove { position: absolute; top: 10px; right: 10px; background: none; border: none; color: var(--fg-mute); font-size: 18px; cursor: pointer; line-height: 1; padding: 2px 6px; font-family: var(--font-mono); }
+        .entry-remove:hover { color: var(--amber); }
+        .add-entry-btn { background: none; border: 1px dashed var(--fg-mute); color: var(--fg-mute); font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; padding: 10px; cursor: pointer; width: 100%; }
+        .add-entry-btn:hover { border-color: var(--accent); color: var(--accent); }
+{% endblock %}
+
+{% macro experience_card(i, exp) %}
+<div class="entry-card" data-entry>
+    <button type="button" class="entry-remove" data-remove title="remove">×</button>
+    <input type="hidden" name="experiences[{{ i }}][id]" value="{{ exp.id|default('', true) }}">
+    <div class="entry-card-grid">
+        <div class="edit-field">
+            <label class="edit-label">title</label>
+            <input class="edit-input" type="text" name="experiences[{{ i }}][title]" value="{{ exp.title|default('', true) }}" placeholder="Software Engineer">
+            {% if error("experiences." ~ i ~ ".title") %}<div class="edit-error">{{ error("experiences." ~ i ~ ".title") }}</div>{% endif %}
+        </div>
+        <div class="edit-field">
+            <label class="edit-label">company</label>
+            <input class="edit-input" type="text" name="experiences[{{ i }}][company]" value="{{ exp.company|default('', true) }}" placeholder="Acme Corp">
+        </div>
+        <div class="edit-field">
+            <label class="edit-label">start year</label>
+            <input class="edit-input" type="number" name="experiences[{{ i }}][start_year]" value="{{ exp.start_year|default('', true) }}" placeholder="2020" min="1970" max="2099">
+            {% if error("experiences." ~ i ~ ".start_year") %}<div class="edit-error">{{ error("experiences." ~ i ~ ".start_year") }}</div>{% endif %}
+        </div>
+        <div class="edit-field">
+            <label class="edit-label">end year</label>
+            <input class="edit-input" type="number" name="experiences[{{ i }}][end_year]" value="{{ exp.end_year|default('', true) }}" placeholder="present" min="1970" max="2099">
+            {% if error("experiences." ~ i ~ ".end_year") %}<div class="edit-error">{{ error("experiences." ~ i ~ ".end_year") }}</div>{% endif %}
+        </div>
+    </div>
+    <div class="edit-field">
+        <label class="edit-label">description</label>
+        <textarea class="edit-input edit-textarea" name="experiences[{{ i }}][description]" placeholder="What did you do there?" style="min-height: 60px;">{{ exp.description|default('', true) }}</textarea>
+    </div>
+</div>
+{% endmacro %}
+
+{% macro project_card(i, proj) %}
+<div class="entry-card" data-entry>
+    <button type="button" class="entry-remove" data-remove title="remove">×</button>
+    <input type="hidden" name="projects[{{ i }}][id]" value="{{ proj.id|default('', true) }}">
+    <div class="edit-field">
+        <label class="edit-label">title</label>
+        <input class="edit-input" type="text" name="projects[{{ i }}][title]" value="{{ proj.title|default('', true) }}" placeholder="My Cool Project">
+        {% if error("projects." ~ i ~ ".title") %}<div class="edit-error">{{ error("projects." ~ i ~ ".title") }}</div>{% endif %}
+    </div>
+    <div class="edit-field">
+        <label class="edit-label">url</label>
+        <input class="edit-input" type="url" name="projects[{{ i }}][url]" value="{{ proj.url|default('', true) }}" placeholder="https://github.com/you/project">
+        {% if error("projects." ~ i ~ ".url") %}<div class="edit-error">{{ error("projects." ~ i ~ ".url") }}</div>{% endif %}
+    </div>
+    <div class="edit-field">
+        <label class="edit-label">description</label>
+        <textarea class="edit-input edit-textarea" name="projects[{{ i }}][description]" placeholder="What does it do?" style="min-height: 60px;">{{ proj.description|default('', true) }}</textarea>
+    </div>
+</div>
+{% endmacro %}
+
+{% macro url_field(name, label, placeholder, value) %}
+<div class="edit-field">
+    <label class="edit-label">{{ label }}</label>
+    <input class="edit-input" type="url" name="{{ name }}" value="{{ value if value is not none else '' }}" placeholder="{{ placeholder }}">
+    {% if error(name) %}<div class="edit-error">{{ error(name) }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<div>
+    <div class="edit-page">
+        <div class="edit-box">
+            <div class="edit-head">// edit profile · {{ member.username }}</div>
+            <div class="edit-body">
+                <form method="POST" action="/members/{{ member.username }}" enctype="multipart/form-data" id="edit-profile-form" style="display: contents;">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="_editing" value="1">
+
+                    <div class="edit-section-title">basics</div>
+
+                    <div class="edit-field">
+                        <label class="edit-label">headline</label>
+                        <input class="edit-input" type="text" name="headline" value="{{ old('headline', member.headline if member.headline is not none else '') }}" placeholder="e.g. Full-stack dev at Acme">
+                        {% if error("headline") %}<div class="edit-error">{{ error("headline") }}</div>{% endif %}
+                    </div>
+
+                    <div class="edit-field">
+                        <label class="edit-label">bio</label>
+                        <textarea class="edit-input edit-textarea" name="bio" placeholder="A bit about yourself...">{{ old('bio', member.bio if member.bio is not none else '') }}</textarea>
+                        {% if error("bio") %}<div class="edit-error">{{ error("bio") }}</div>{% endif %}
+                    </div>
+
+                    <div class="edit-field">
+                        <label class="edit-label">company</label>
+                        <input class="edit-input" type="text" name="company" value="{{ old('company', member.company if member.company is not none else '') }}" placeholder="Where do you work?">
+                        {% if error("company") %}<div class="edit-error">{{ error("company") }}</div>{% endif %}
+                    </div>
+
+                    <div class="edit-field">
+                        <label class="edit-label">avatar</label>
+                        <input class="edit-input" type="file" name="avatar" accept="image/*">
+                        {% if error("avatar") %}<div class="edit-error">{{ error("avatar") }}</div>{% endif %}
+                    </div>
+
+                    <div class="edit-section-title">skills</div>
+
+                    <div class="skill-combobox" id="skill-combobox">
+                        <div class="skill-selected" id="skill-selected"></div>
+                        <input id="skill-input" class="edit-input" type="text" placeholder="search or add skills..." autocomplete="off" style="width: 100%;">
+                        <div class="skill-dropdown" id="skill-dropdown" style="display: none;"></div>
+                        <div id="skill-fields"></div>
+                    </div>
+
+                    <div class="edit-section-title">experience</div>
+
+                    <div id="experience-list" style="display: contents;">
+                        {% for exp in experiences %}{{ experience_card(loop.index0, exp) }}{% endfor %}
+                    </div>
+                    <button type="button" class="add-entry-btn" id="add-experience">+ add experience</button>
+
+                    <div class="edit-section-title">projects</div>
+
+                    <div id="project-list" style="display: contents;">
+                        {% for proj in projects %}{{ project_card(loop.index0, proj) }}{% endfor %}
+                    </div>
+                    <button type="button" class="add-entry-btn" id="add-project">+ add project</button>
+
+                    <div class="edit-section-title">socials</div>
+
+                    {{ url_field("github_url", "github url", "https://github.com/you", old("github_url", member.github_url)) }}
+                    {{ url_field("twitter_url", "twitter url", "https://twitter.com/you", old("twitter_url", member.twitter_url)) }}
+                    {{ url_field("linkedin_url", "linkedin url", "https://linkedin.com/in/you", old("linkedin_url", member.linkedin_url)) }}
+                    {{ url_field("website_url", "website url", "https://yoursite.com", old("website_url", member.website_url)) }}
+
+                    <div class="edit-section-title">notification preferences</div>
+
+                    <div class="edit-field">
+                        <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                            <input type="checkbox" name="pref_rsvp_confirmation"{% if preferences.rsvp_confirmation %} checked{% endif %}>
+                            <span class="edit-label" style="text-transform:none; letter-spacing:0;">RSVP confirmations</span>
+                        </label>
+                        <div style="font-size:11px; color:var(--fg-mute); margin-top:2px;">Receive a confirmation email when you RSVP for an event.</div>
+                    </div>
+
+                    <div class="edit-field">
+                        <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                            <input type="checkbox" name="pref_announcements"{% if preferences.announcements %} checked{% endif %}>
+                            <span class="edit-label" style="text-transform:none; letter-spacing:0;">Event announcements</span>
+                        </label>
+                        <div style="font-size:11px; color:var(--fg-mute); margin-top:2px;">Get notified when a new meetup is published.</div>
+                    </div>
+
+                    <div class="edit-field">
+                        <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                            <input type="checkbox" name="pref_reminders_enabled" id="pref-reminders-enabled"{% if preferences.reminders_enabled %} checked{% endif %}>
+                            <span class="edit-label" style="text-transform:none; letter-spacing:0;">Reminders</span>
+                        </label>
+                        <div style="font-size:11px; color:var(--fg-mute); margin-top:2px;">Remind me before a meetup I've RSVP'd for.</div>
+
+                        <div id="reminder-timing"{% if not preferences.reminders_enabled %} style="display: none;"{% endif %}>
+                            <div style="display:flex; gap:16px; margin-top:8px; padding-left:4px;">
+                                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; color:var(--fg-dim);">
+                                    <input type="checkbox" name="pref_reminder_timing[]" value="24h"{% if "24h" in preferences.reminder_timing %} checked{% endif %}>
+                                    24 hours before
+                                </label>
+                                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; color:var(--fg-dim);">
+                                    <input type="checkbox" name="pref_reminder_timing[]" value="1h"{% if "1h" in preferences.reminder_timing %} checked{% endif %}>
+                                    1 hour before
+                                </label>
+                            </div>
+                            {% if error("pref_reminder_timing") %}<div class="edit-error">{{ error("pref_reminder_timing") }}</div>{% endif %}
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">SAVE PROFILE →</button>
+                </form>
+
+                <div class="edit-section-title">api tokens</div>
+                <div style="font-size:11px; color:var(--fg-mute); margin-top:-12px;">
+                    Personal access tokens for scripts and bots. Send one as <code>Authorization: Bearer &lt;token&gt;</code> to the 518.codes API.
+                </div>
+
+                {% if session("plain_text_token") %}
+                    <div class="edit-field" style="border:2px solid var(--accent); padding:12px;">
+                        <span class="edit-label" style="color:var(--accent);">new token · copy it now, it won't be shown again</span>
+                        <input class="edit-input" type="text" readonly value="{{ session("plain_text_token") }}" onclick="this.select()">
+                    </div>
+                {% endif %}
+
+                <form method="POST" action="/members/{{ member.username }}/tokens" class="edit-field">
+                    {{ csrf_field() }}
+                    <label class="edit-label" for="newTokenName">token name</label>
+                    <div style="display:flex; gap:10px;">
+                        <input id="newTokenName" class="edit-input" style="flex:1;" type="text" name="name" placeholder="discord-bot">
+                        <button type="submit" class="btn btn-secondary">CREATE →</button>
+                    </div>
+                    {% if error("name") %}<div class="edit-error">{{ error("name") }}</div>{% endif %}
+                </form>
+
+                {% for token in tokens %}
+                    <div class="entry-card" style="flex-direction:row; align-items:center; justify-content:space-between; padding:10px 14px;">
+                        <div>
+                            <div style="font-size:13px; color:var(--fg);">{{ token.name }}</div>
+                            <div style="font-size:11px; color:var(--fg-mute);">
+                                created {{ token.created_at|for_humans }} · {{ ("last used " ~ (token.last_used_at|for_humans)) if token.last_used_at else "never used" }}
+                            </div>
+                        </div>
+                        <form method="POST" action="/members/{{ member.username }}/tokens/{{ token.id }}/delete" style="margin: 0;" onsubmit="return confirm({{ ("Revoke " ~ token.name ~ "? Anything using it will stop working.")|js }});">
+                            {{ csrf_field() }}
+                            <button type="submit" class="btn btn-ghost" style="color:var(--amber);">REVOKE</button>
+                        </form>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<template id="experience-template">{{ experience_card("__INDEX__", {"id": none, "title": "", "company": "", "start_year": "", "end_year": none, "description": none}) }}</template>
+<template id="project-template">{{ project_card("__INDEX__", {"id": none, "title": "", "url": none, "description": none}) }}</template>
+
+<script>
+(function () {
+    var allSkills = {{ skill_options|js }};
+    var selectedIds = {{ skill_ids|js }};
+    var newSkills = {{ new_skills|js }};
+    var input = document.getElementById('skill-input');
+    var dropdown = document.getElementById('skill-dropdown');
+    var chips = document.getElementById('skill-selected');
+    var fields = document.getElementById('skill-fields');
+    var cursor = -1;
+
+    function esc(text) {
+        var div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function selected() {
+        return allSkills.filter(function (s) { return selectedIds.indexOf(s.id) !== -1; });
+    }
+
+    function filtered() {
+        var query = input.value.trim().toLowerCase();
+        return allSkills.filter(function (s) {
+            return selectedIds.indexOf(s.id) === -1 && (query === '' || s.name.toLowerCase().indexOf(query) !== -1);
+        }).slice(0, query === '' ? 12 : allSkills.length);
+    }
+
+    function showCreate() {
+        var query = input.value.trim().toLowerCase();
+        if (query === '') return false;
+        return !allSkills.some(function (s) { return s.name.toLowerCase() === query; })
+            && newSkills.map(function (n) { return n.toLowerCase(); }).indexOf(query) === -1;
+    }
+
+    function render() {
+        chips.style.display = selected().length + newSkills.length > 0 ? '' : 'none';
+        chips.innerHTML = '';
+        fields.innerHTML = '';
+        selected().forEach(function (skill) {
+            chips.insertAdjacentHTML('beforeend', '<span class="skill-chip-selected"><span>' + esc(skill.name) + '</span><button type="button" class="skill-chip-remove" data-id="' + skill.id + '">×</button></span>');
+            fields.insertAdjacentHTML('beforeend', '<input type="hidden" name="skill_ids[]" value="' + skill.id + '">');
+        });
+        newSkills.forEach(function (name, i) {
+            chips.insertAdjacentHTML('beforeend', '<span class="skill-chip-selected"><span>' + esc(name) + '</span><button type="button" class="skill-chip-remove" data-new="' + i + '">×</button></span>');
+            fields.insertAdjacentHTML('beforeend', '<input type="hidden" name="new_skills[]" value="' + esc(name).replace(/"/g, '&quot;') + '">');
+        });
+
+        var options = filtered();
+        var html = options.map(function (s, i) {
+            return '<div class="skill-option' + (cursor === i ? ' active' : '') + '" data-id="' + s.id + '">' + esc(s.name) + '</div>';
+        }).join('');
+        if (showCreate()) {
+            html += '<div class="skill-option skill-option-create' + (cursor === options.length ? ' active' : '') + '" data-create="1">+ create "' + esc(input.value.trim()) + '"</div>';
+        }
+        dropdown.innerHTML = html;
+        dropdown.style.display = html !== '' && document.activeElement === input ? '' : 'none';
+    }
+
+    function select(id) {
+        if (selectedIds.indexOf(id) === -1) selectedIds.push(id);
+        reset();
+    }
+
+    function create() {
+        newSkills.push(input.value.trim());
+        reset();
+    }
+
+    function reset() {
+        input.value = '';
+        cursor = -1;
+        render();
+        input.focus();
+    }
+
+    chips.addEventListener('click', function (e) {
+        var button = e.target.closest('button');
+        if (!button) return;
+        if (button.dataset.id) selectedIds = selectedIds.filter(function (id) { return String(id) !== button.dataset.id; });
+        if (button.dataset.new) newSkills.splice(Number(button.dataset.new), 1);
+        render();
+    });
+    dropdown.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        var option = e.target.closest('.skill-option');
+        if (!option) return;
+        if (option.dataset.create) create(); else select(Number(option.dataset.id));
+    });
+    input.addEventListener('focus', render);
+    input.addEventListener('blur', function () { dropdown.style.display = 'none'; cursor = -1; });
+    input.addEventListener('input', function () { cursor = -1; render(); });
+    input.addEventListener('keydown', function (e) {
+        var options = filtered();
+        var total = options.length + (showCreate() ? 1 : 0);
+        if (e.key === 'ArrowDown' && total) { e.preventDefault(); cursor = (cursor + 1) % total; render(); }
+        else if (e.key === 'ArrowUp' && total) { e.preventDefault(); cursor = (cursor - 1 + total) % total; render(); }
+        else if (e.key === 'Escape') { input.blur(); }
+        else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (cursor >= 0 && cursor < options.length) select(options[cursor].id);
+            else if (showCreate()) create();
+            else if (options.length > 0) select(options[0].id);
+        }
+    });
+    render();
+
+    function entries(listId, templateId, buttonId) {
+        var list = document.getElementById(listId);
+        var template = document.getElementById(templateId).innerHTML;
+        var next = list.querySelectorAll('[data-entry]').length;
+        document.getElementById(buttonId).addEventListener('click', function () {
+            var html = template.split('__INDEX__').join(next++);
+            var holder = document.createElement('div');
+            holder.innerHTML = html;
+            var card = holder.firstElementChild;
+            var year = card.querySelector('[name$="[start_year]"]');
+            if (year) year.value = new Date().getFullYear();
+            list.appendChild(card);
+        });
+        list.addEventListener('click', function (e) {
+            var button = e.target.closest('[data-remove]');
+            if (button) button.closest('[data-entry]').remove();
+        });
+    }
+    entries('experience-list', 'experience-template', 'add-experience');
+    entries('project-list', 'project-template', 'add-project');
+
+    var reminders = document.getElementById('pref-reminders-enabled');
+    reminders.addEventListener('change', function () {
+        document.getElementById('reminder-timing').style.display = reminders.checked ? '' : 'none';
+    });
+})();
+</script>
+{% endblock %}

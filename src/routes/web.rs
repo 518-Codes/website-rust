@@ -5,7 +5,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     admin, api_docs, api_specification, code_of_conduct, event_accounts, event_calendars, event_rsvps, events, home,
-    host, map_events, region_map, session,
+    host, map_events, member_tokens, members, region_map, registration, session, terminal,
 };
 use crate::http::middleware::{HandleInertiaRequests, require_admin};
 
@@ -31,8 +31,21 @@ pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", session::create);
         route.post("/login", session::store);
+        route.get("/register", registration::create);
+        route.post("/register", registration::store);
     });
     route.post("/logout", session::destroy).middleware(Authenticate);
+
+    route.post("/terminal", terminal::store);
+
+    route.get("/members", members::index);
+    route.get("/members/{user:username}", members::show);
+    route.middleware(Authenticate).group(|route| {
+        route.get("/members/{user:username}/edit", members::edit);
+        route.post("/members/{user:username}", members::update);
+        route.post("/members/{user:username}/tokens", member_tokens::store);
+        route.post("/members/{user:username}/tokens/{token}/delete", member_tokens::destroy);
+    });
 
     // Only the admin panel renders with Inertia, so public pages keep their HTML error views.
     route

@@ -1,5 +1,6 @@
-//! Logging in and out. The PHP site logs members in through its terminal; the terminal's Rust
-//! rebuild posts to `store` here, and the login page mirrors the PHP page in the meantime.
+//! Logging in and out. The PHP site logs members in through its terminal, and its login page only
+//! points at it. `store` is the form behind Livewire's `Login` component, which the PHP tests
+//! drive; the terminal logs in through its own endpoint (see `terminal.rs`).
 
 use laravel::auth::Auth;
 use laravel::hash::Password;

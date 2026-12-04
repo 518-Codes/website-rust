@@ -1,4 +1,4 @@
-use laravel::auth::{Authenticatable, RememberToken};
+use laravel::auth::{Authenticatable, RememberToken, policy};
 use laravel::db;
 use laravel::hash::PasswordHash;
 use laravel::model::{BelongsToMany, Faker, HasMany, IntoCreate, MorphMany, create, factory, model};
@@ -58,18 +58,69 @@ impl User {
     pub fn notification_preferences(&self) -> NotificationPreferences {
         self.stored_notification_preferences.clone().unwrap_or_default()
     }
+
+    /// The URL of the member's avatar, as the PHP views build it with `Storage::url`: from the
+    /// default disk (a Laravel Cloud bucket in production), or from the `public` disk, where new
+    /// uploads go, when the default disk has no public URL, as the `local` disk has none.
+    pub async fn avatar_url(&self) -> laravel::Result<Option<String>> {
+        let Some(path) = self.avatar_path.as_deref() else {
+            return Ok(None);
+        };
+
+        match laravel::storage::default_disk()?.url(path).await {
+            Ok(url) => Ok(Some(url)),
+            Err(_) => Ok(Some(laravel::storage::disk("public")?.url(path).await?)),
+        }
+    }
+
+    /// The letters in the member's avatar when they have no photo: the first letter of the name and
+    /// of the character after its first space, as the PHP views build them.
+    pub fn initials(&self) -> String {
+        let first = self.name.chars().next();
+        let second = self.name.split_once(' ').and_then(|(_, rest)| rest.chars().next());
+
+        first.into_iter().chain(second).flat_map(char::to_uppercase).collect()
+    }
 }
 
-/// The JSON in `users.notification_preferences`, with the PHP app's
-/// `NotificationPreferencesCast` defaults for missing keys.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, db::Json)]
-#[serde(default)]
+/// Only a member can change their own profile.
+pub struct UserPolicy;
+
+#[policy]
+impl UserPolicy {
+    pub fn update(user: &User, member: &User) -> bool {
+        user.id == member.id
+    }
+}
+
+/// The JSON in `users.notification_preferences`. Reads fall back to the PHP app's
+/// `NotificationPreferencesCast` defaults for a missing or unusable key, or for JSON that isn't an
+/// object, instead of failing to load the member.
+#[derive(Clone, Debug, PartialEq, Serialize, db::Json)]
 pub struct NotificationPreferences {
     pub rsvp_confirmation: bool,
     pub announcements: bool,
     pub reminders_enabled: bool,
     /// `"24h"` and `"1h"`.
     pub reminder_timing: Vec<String>,
+}
+
+impl<'de> Deserialize<'de> for NotificationPreferences {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let stored = serde_json::Value::deserialize(deserializer)?;
+        let default = Self::default();
+        let flag = |key: &str, default: bool| stored.get(key).and_then(|value| value.as_bool()).unwrap_or(default);
+
+        Ok(Self {
+            rsvp_confirmation: flag("rsvp_confirmation", default.rsvp_confirmation),
+            announcements: flag("announcements", default.announcements),
+            reminders_enabled: flag("reminders_enabled", default.reminders_enabled),
+            reminder_timing: stored
+                .get("reminder_timing")
+                .and_then(|value| serde_json::from_value(value.clone()).ok())
+                .unwrap_or(default.reminder_timing),
+        })
+    }
 }
 
 impl Default for NotificationPreferences {

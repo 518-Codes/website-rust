@@ -607,6 +607,97 @@ async fn the_events_pages_show_the_php_meetups(app: Application) -> laravel::Res
     Ok(())
 }
 
+/// The members pages read the PHP app's rows: the directory, search, a profile with its skills,
+/// experiences (newest first), projects, and the published meetups the member RSVPed to.
+#[laravel::test(app = compat_app)]
+async fn the_members_pages_read_the_php_rows(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let users = User::all().await?;
+    let directory = app.get("/members").await;
+    directory.assert_ok();
+    for user in &users {
+        directory.assert_see(&user.name);
+        directory.assert_see(&format!("/members/{}", user.username.as_deref().unwrap()));
+    }
+
+    let grace = user(MEMBER.0).await?;
+    let first_name = grace.name.split(' ').next().unwrap().to_lowercase();
+    let searched = app.get(format!("/members?search={first_name}")).await;
+    searched.assert_ok().assert_see(&grace.name);
+    for other in users
+        .iter()
+        .filter(|other| !other.name.to_lowercase().contains(&first_name))
+    {
+        searched.assert_dont_see(&format!("/members/{}\"", other.username.as_deref().unwrap()));
+    }
+
+    let mut grace = grace;
+    grace.load((User::skills, User::experiences, User::projects)).await?;
+    let profile = app.get("/members/grace").await;
+    profile.assert_ok();
+    for skill in &grace.skills {
+        profile.assert_see(&skill.name);
+    }
+    for project in &grace.projects {
+        profile.assert_see(&project.title);
+    }
+    let mut experiences = grace.experiences.clone();
+    experiences.sort_by_key(|experience| std::cmp::Reverse(experience.start_year));
+    let titles: Vec<&str> = experiences.iter().map(|experience| experience.title.as_str()).collect();
+    profile.assert_see_in_order(&titles);
+
+    let rsvps = grace.rsvps().get().await?;
+    let mut attended = 0;
+    for rsvp in &rsvps {
+        let meetup = Meetup::find_or_fail(rsvp.meetup_id).await?;
+        if meetup.status == MeetupStatus::Published {
+            attended += 1;
+            profile.assert_see(&meetup.title);
+        } else {
+            profile.assert_dont_see(&format!("/events/{}\"", meetup.slug));
+        }
+    }
+    profile.assert_see(&format!("events attended ({attended})"));
+
+    let login = app
+        .post("/login")
+        .form([("email", MEMBER.0), ("password", MEMBER.1)])
+        .await;
+    app.get("/members/grace/edit")
+        .with_cookies_from(&login)
+        .await
+        .assert_ok();
+    app.get("/members/ada/edit")
+        .with_cookies_from(&login)
+        .await
+        .assert_forbidden();
+    app.get("/members/ada/edit").await.assert_redirect_to("/login");
+
+    // A member who never saved preferences (NULL) sees the PHP defaults checked.
+    let dennis = app
+        .post("/login")
+        .form([("email", "dennis@518.codes"), ("password", MEMBER.1)])
+        .await;
+    let edit = app.get("/members/dennis/edit").with_cookies_from(&dennis).await;
+    edit.assert_ok();
+    let html = edit.text();
+    for name in ["pref_rsvp_confirmation", "pref_announcements", "pref_reminders_enabled"] {
+        let tag = html
+            .split(&format!("name=\"{name}\""))
+            .nth(1)
+            .unwrap()
+            .split('>')
+            .next()
+            .unwrap();
+        assert!(tag.contains("checked"), "{name} defaults to on");
+    }
+    assert!(html.contains("value=\"24h\" checked") && html.contains("value=\"1h\" checked"));
+
+    Ok(())
+}
+
 /// RSVPs, accounts, and proposals written from the events pages, as the PHP app reads them.
 #[laravel::test(app = compat_write_app)]
 async fn the_events_pages_write_rows_the_php_app_reads(app: Application) -> laravel::Result<()> {
@@ -705,6 +796,158 @@ async fn the_events_pages_write_rows_the_php_app_reads(app: Application) -> lara
     assert_eq!(proposal.try_get::<Option<String>>("ends_at")?, None);
     assert_eq!(proposal.try_get::<Option<String>>("what_to_expect")?, None);
     assert_eq!(proposal.try_get::<String>("contact_email")?, "organiser@example.com");
+
+    Ok(())
+}
+
+/// Everything the members code and the terminal write lands in the PHP app's shapes. Requests run
+/// outside a test transaction, so the test writes only rows of its own (a member it registers and
+/// what hangs off them), and deletes them at the end.
+#[laravel::test(app = compat_write_app)]
+async fn the_members_code_writes_what_php_reads(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+
+    // Registering keeps the email's case and writes a $2y$ cost-12 hash.
+    let registered = app
+        .post("/register")
+        .form([
+            ("name", "New Person"),
+            ("username", "newperson"),
+            ("email", "New.Person@518.codes"),
+            ("password", "password123"),
+            ("password_confirmation", "password123"),
+        ])
+        .await;
+    registered
+        .assert_redirect_to("/members/newperson/edit")
+        .assert_authenticated();
+    let member = user("New.Person@518.codes").await?;
+    assert!(member.password.as_str().starts_with("$2y$12$"));
+    assert!(!member.is_admin && member.email_verified_at.is_none());
+    app.post("/login")
+        .form([("email", "new.person@518.codes"), ("password", "password123")])
+        .await
+        .assert_guest();
+    app.post("/login")
+        .form([("email", "New.Person@518.codes"), ("password", "password123")])
+        .await
+        .assert_authenticated();
+
+    // Saving the editor: basics, preferences, a skill typed by name, experiences, and a project.
+    app.post("/members/newperson")
+        .with_cookies_from(&registered)
+        .form([
+            ("headline", "Compat headline"),
+            ("github_url", "https://github.com/newperson-518"),
+            ("pref_announcements", "on"),
+            ("pref_reminders_enabled", "on"),
+            ("pref_reminder_timing[]", "1h"),
+            ("new_skills[]", "Compat Skill"),
+            ("experiences[0][title]", "First job"),
+            ("experiences[0][start_year]", "2016"),
+            ("experiences[0][end_year]", "2018"),
+            ("experiences[1][title]", "Second job"),
+            ("experiences[1][start_year]", "2019"),
+            ("projects[0][title]", "Side project"),
+        ])
+        .await
+        .assert_redirect_to("/members/newperson");
+
+    let rows = db::query!(
+        "SELECT CAST(notification_preferences AS TEXT) AS preferences, headline FROM users WHERE id = {member.id}"
+    )
+    .select()
+    .await?;
+    let stored: serde_json::Value = serde_json::from_str(&rows[0].try_get::<String>("preferences")?)?;
+    assert_eq!(
+        stored,
+        serde_json::json!({
+            "rsvp_confirmation": false, "announcements": true,
+            "reminders_enabled": true, "reminder_timing": ["1h"],
+        }),
+        "the PHP cast's JSON shape"
+    );
+    assert_eq!(rows[0].try_get::<String>("headline")?, "Compat headline");
+    assert_eq!(member.skills().get().await?[0].slug, "compat-skill");
+    let experiences = member.experiences().get().await?;
+    assert_eq!(experiences.len(), 2);
+    assert_eq!(member.projects().get().await?.len(), 1);
+
+    // Saving again keeps the listed experience and deletes the one the form dropped.
+    let first = experiences
+        .iter()
+        .find(|experience| experience.title == "First job")
+        .unwrap();
+    app.post("/members/newperson")
+        .with_cookies_from(&registered)
+        .form([
+            ("experiences[0][id]", first.id.to_string().as_str()),
+            ("experiences[0][title]", "Renamed job"),
+            ("experiences[0][start_year]", "2016"),
+        ])
+        .await
+        .assert_redirect_to("/members/newperson");
+    let experiences = member.experiences().get().await?;
+    assert_eq!(
+        (experiences.len(), experiences[0].id, experiences[0].title.as_str()),
+        (1, first.id, "Renamed job")
+    );
+    assert!(member.projects().get().await?.is_empty());
+
+    // An API token the PHP app's Sanctum resolves: `{id}|{plain}` with the SHA-256 stored.
+    let bearer = PersonalAccessToken::issue(&member, "compat").await?;
+    let found = PersonalAccessToken::find_by_bearer(&bearer)
+        .await?
+        .expect("the issued bearer resolves");
+    assert_eq!(found.tokenable_id, member.id);
+    assert_eq!(found.abilities.as_deref(), Some(r#"["*"]"#));
+
+    // An avatar path keeps resolving, on the public disk's URL when the default disk has none.
+    let mut avatar = user("New.Person@518.codes").await?;
+    update!(avatar {
+        avatar_path: Some("avatars/compat.png".to_owned())
+    })
+    .await?;
+    app.get("/members").await.assert_see("/storage/avatars/compat.png");
+
+    // The terminal registers with the same hash cost, and its RSVP links an email to its member.
+    let progress = serde_json::json!({ "step": "register-password", "name": "Term Inal", "username": "terminal", "email": "term@518.codes" });
+    app.post("/terminal")
+        .json(serde_json::json!({ "input": "password123", "progress": progress }))
+        .await
+        .assert_authenticated();
+    assert!(user("term@518.codes").await?.password.as_str().starts_with("$2y$12$"));
+
+    let meetup = Meetup::first_where(Meetup::slug.eq("wednesday-happy-hour"))
+        .await?
+        .unwrap();
+    let progress = serde_json::json!({ "step": "rsvp-email", "slug": meetup.slug, "name": "Guest" });
+    for expected in ["You're going to", "already registered"] {
+        let reply = app
+            .post("/terminal")
+            .json(serde_json::json!({ "input": "New.Person@518.codes", "progress": progress }))
+            .await;
+        let lines = reply.json()["lines"].to_string();
+        assert!(lines.contains(expected), "{lines}");
+    }
+    let rsvp = Rsvp::first_where(Rsvp::email.eq("New.Person@518.codes") & Rsvp::meetup_id.eq(meetup.id)).await?;
+    assert_eq!(rsvp.and_then(|rsvp| rsvp.user_id), Some(member.id));
+
+    Rsvp::query()
+        .filter(Rsvp::email.eq("New.Person@518.codes"))
+        .delete()
+        .await?;
+    PersonalAccessToken::query()
+        .filter(PersonalAccessToken::id.eq(found.id))
+        .delete()
+        .await?;
+    User::query()
+        .filter(User::username.eq("newperson") | User::username.eq("terminal"))
+        .delete()
+        .await?;
+    Skill::query().filter(Skill::slug.eq("compat-skill")).delete().await?;
 
     Ok(())
 }
