@@ -3,15 +3,23 @@
 //! columns and payloads the Rust drivers can't share, and the two apps may run against the same
 //! database during the cutover. The `SESSION_TABLE`, `DB_CACHE_TABLE`, `DB_CACHE_LOCK_TABLE`,
 //! `DB_QUEUE_TABLE`, and `DB_QUEUE_FAILED_TABLE` variables still override them.
+//!
+//! Sessions and the cache default to the database, as the PHP app's `SESSION_DRIVER` and
+//! `CACHE_STORE` do, so every instance shares sessions, rate-limit counters, and scheduler locks
+//! unless the environment picks another driver. The framework's own defaults, a cookie and each
+//! process's memory, would not share them.
 
 use laravel::config::cache::{Cache, DatabaseStore};
 use laravel::config::queue::{DatabaseBatches, DatabaseFailedJobs, DatabaseQueue, Queue};
-use laravel::config::session::Session;
+use laravel::config::session::{Driver, Session};
 use laravel::config::{self, Env};
 
 #[config::section]
 fn session(env: &Env) -> Session {
     let mut session = Session::from_env(env);
+    if env.get::<String>("SESSION_DRIVER").is_none() {
+        session.driver = Driver::Database;
+    }
     if env.get::<String>("SESSION_TABLE").is_none() {
         session.table = "rust_sessions".into();
     }
@@ -21,6 +29,9 @@ fn session(env: &Env) -> Session {
 #[config::section]
 fn cache(env: &Env) -> Cache {
     let mut cache = Cache::from_env(env);
+    if env.get::<String>("CACHE_STORE").is_none() {
+        cache.default = "database".into();
+    }
     let mut store = DatabaseStore::from_env(env);
     if env.get::<String>("DB_CACHE_TABLE").is_none() {
         store = store.table("rust_cache");
