@@ -709,7 +709,10 @@ async fn the_scheduler_runs_both_reminders_every_fifteen_minutes(app: Applicatio
         .assert_successful()
         .assert_output_contains("*/15 * * * *")
         .assert_output_contains("notifications:send-reminders --timing=24h")
-        .assert_output_contains("notifications:send-reminders --timing=1h");
+        .assert_output_contains("notifications:send-reminders --timing=1h")
+        // Like the PHP app, nothing else is scheduled: a task would wake a scaled-to-zero Laravel
+        // Cloud environment for nothing.
+        .assert_output_missing("inspire");
 }
 
 // MailWhatToExpectTest
