@@ -26,3 +26,6 @@
 
 # Email previews the screenshot script serves
 /public/previews
+
+# Before/after screenshots scripts/screenshots/capture.sh saves
+/docs/screenshots/*/
