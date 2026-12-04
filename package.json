@@ -11,7 +11,11 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
         "check": "vp check",
-        "check:fix": "vp check --fix"
+        "check:fix": "vp check --fix",
+        "test:js": "bun test resources/js/region-sandbox scripts/region-sandbox",
+        "build:sandbox": "bun run scripts/region-sandbox/build-data.ts",
+        "build:corridor": "bun run scripts/region-sandbox/build-corridor.ts",
+        "build:page": "bun run scripts/region-sandbox/build-page.ts"
     },
     "dependencies": {
         "@inertiajs/react": "^3.8.0",
@@ -23,16 +27,21 @@
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
         "tailwindcss": "^4.3.3",
+        "three": "^0.184.0",
         "typescript": "^5.9.3",
         "vgpu": "^0.6.0",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
     },
     "devDependencies": {
+        "@types/bun": "^1.4.5",
         "@types/node": "^22.13.5",
+        "@types/pngjs": "^6.0.5",
+        "@types/three": "^0.184.1",
         "@vgpu/wgsl": "^0.6.0",
         "concurrently": "^10.0.6",
         "laravel-vite-plugin": "^3.2.0",
         "nodemon": "3.1.11",
+        "pngjs": "^7.0.0",
         "vite-plus": "1.8.0"
     },
     "overrides": {

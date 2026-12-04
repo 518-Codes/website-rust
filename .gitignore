@@ -23,3 +23,4 @@
 # Amp orb state
 /.amp/portals
 /.amp/in
+/dist

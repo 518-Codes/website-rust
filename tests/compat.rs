@@ -14,9 +14,16 @@ use laravel::db;
 use laravel::model::update;
 use laravel::numeric::Decimal;
 use laravel::testing::prelude::*;
+use serde_json::json;
+use sha2::{Digest, Sha256};
 
 const ADMIN: (&str, &str) = ("admin@518.codes", "admin-password");
 const MEMBER: (&str, &str) = ("grace@518.codes", "member-password");
+
+/// The PHP app's Sanctum tokens for ada and grace, and linus's, which expired.
+const ADMIN_TOKEN: &str = "1|compat-admin-token-0000000000000000000000000";
+const MEMBER_TOKEN: &str = "2|compat-grace-token-0000000000000000000000000";
+const EXPIRED_TOKEN: &str = "3|compat-linus-token-0000000000000000000000000";
 
 /// Pages a logged-in member can open, and the text that shows they're logged in.
 const MEMBER_PAGES: &[&str] = &["/", "/code-of-conduct"];
@@ -416,6 +423,116 @@ async fn the_models_write_values_the_php_app_reads(app: Application) -> laravel:
     assert_eq!(row.try_get::<String>("status")?, "cancelled");
     assert_eq!(row.try_get::<String>("latitude")?, "42.1234567");
     assert_eq!(row.try_get::<String>("longitude")?, "-73.7654321");
+
+    Ok(())
+}
+
+/// The v1 API accepts the tokens the PHP app's Sanctum issued, honors their expiry, stamps
+/// `last_used_at` as PHP does, and serves the PHP app's rows.
+#[laravel::test(app = compat_app)]
+async fn the_api_accepts_php_tokens_and_serves_php_rows(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let (fixture_now, instant) = fixture_clock()?;
+    app.travel_to(instant);
+    let grace = user(MEMBER.0).await?;
+
+    app.get("/api/v1/me")
+        .token(ADMIN_TOKEN)
+        .await
+        .assert_ok()
+        .assert_json_path("data.username", "ada")
+        .assert_json_path("data.email", ADMIN.0);
+    app.get("/api/v1/me")
+        .token(MEMBER_TOKEN)
+        .await
+        .assert_ok()
+        .assert_json_path("data.username", "grace")
+        .assert_json_path("data.notification_preferences.rsvp_confirmation", false)
+        .assert_json_path("data.notification_preferences.reminder_timing", json!(["24h"]));
+    let used = PersonalAccessToken::find_by_bearer(MEMBER_TOKEN).await?.unwrap();
+    assert_eq!(
+        used.last_used_at,
+        Some(fixture_now),
+        "PHP reads last_used_at as New York time"
+    );
+    app.get("/api/v1/me").token(EXPIRED_TOKEN).await.assert_unauthorized();
+
+    let rsvps = app.get("/api/v1/me/rsvps").token(MEMBER_TOKEN).await;
+    rsvps.assert_ok();
+    assert!(rsvps.json()["meta"]["total"].as_u64().unwrap() > 0);
+
+    app.get("/api/v1/events")
+        .await
+        .assert_ok()
+        .assert_json_path("meta.total", 7)
+        .assert_json_path("data.0.slug", "live-monthly-build-night");
+    app.get("/api/v1/events?filter=past")
+        .await
+        .assert_json_path("meta.total", 4);
+    let live = Meetup::first_where(Meetup::slug.eq("live-monthly-build-night"))
+        .await?
+        .unwrap();
+    let rsvp_count = Rsvp::query().filter(Rsvp::meetup_id.eq(live.id)).count().await?;
+    app.get("/api/v1/events/live-monthly-build-night")
+        .await
+        .assert_ok()
+        .assert_json_path("data.rsvp_count", rsvp_count)
+        .assert_json_path("data.starts_at", live.starts_at.iso8601());
+
+    let members = User::query().filter(User::username.is_not_null()).count().await?;
+    app.get("/api/v1/members").await.assert_json_path("meta.total", members);
+    app.get("/api/v1/members/grace")
+        .await
+        .assert_ok()
+        .assert_json_path("data.name", grace.name.as_str())
+        .assert_json_count_at("data.skills", 3);
+
+    let map = app.get("/api/map-events").await;
+    map.assert_ok();
+    let plotted = map.json();
+    assert_eq!(plotted[0]["slug"], "live-monthly-build-night", "{plotted}");
+    assert!(plotted.as_array().unwrap().iter().all(|event| event["lat"].is_number()));
+
+    Ok(())
+}
+
+/// A token the Rust app issues is the row the PHP app's Sanctum looks up: its morph class, the
+/// SHA-256 of the plain text, and every ability.
+#[laravel::test(app = compat_app)]
+async fn issued_tokens_are_rows_php_sanctum_reads(_app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let grace = user(MEMBER.0).await?;
+
+    // Other tests count the PHP tables' rows, so the token rolls back.
+    let mut transaction = db::begin().await?;
+    let (bearer, rows) = transaction
+        .scope(async |_| {
+            let bearer = PersonalAccessToken::issue(&grace, "rust").await?;
+            let id: u64 = bearer.split_once('|').unwrap().0.parse()?;
+            let rows = db::query!(
+                "SELECT tokenable_type, CAST(tokenable_id AS TEXT) AS tokenable_id, token, CAST(abilities AS TEXT) AS abilities
+                FROM personal_access_tokens WHERE id = {id}"
+            )
+            .select()
+            .await?;
+            laravel::Result::Ok((bearer, rows))
+        })
+        .await?;
+    transaction.rollback().await?;
+
+    let row = &rows[0];
+    let plain = bearer.split_once('|').unwrap().1;
+    assert_eq!(row.try_get::<String>("tokenable_type")?, r"App\Models\User");
+    assert_eq!(row.try_get::<String>("tokenable_id")?, grace.id.to_string());
+    assert_eq!(
+        row.try_get::<String>("token")?,
+        hex::encode(Sha256::digest(plain.as_bytes()))
+    );
+    assert_eq!(row.try_get::<String>("abilities")?, r#"["*"]"#);
 
     Ok(())
 }

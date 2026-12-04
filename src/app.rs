@@ -2,6 +2,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::{Application, model};
 
+use crate::http::api_errors;
 use crate::http::middleware::share_layout;
 use crate::models::User;
 use crate::routes;
@@ -32,8 +33,12 @@ pub fn configure() -> ApplicationBuilder {
                 .channels(routes::channels::routes)
                 .health("/up");
         })
+        .with_errors(|errors, _| {
+            errors.respond(api_errors::respond);
+        })
         .with_middleware(|middleware, _| {
             // The layout data comes before CSRF protection, so a 419 page renders the site layout.
+            middleware.append(api_errors::method_not_allowed);
             middleware.remove::<PreventRequestForgery>().web(|web| {
                 web.append(share_layout);
                 web.append(PreventRequestForgery::new());
