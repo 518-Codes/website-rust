@@ -56,6 +56,8 @@ These rules keep the Rust app safe to point at the production database. Breaking
   `created_at`/`updated_at` values Laravel stamps land as New York time too. Don't remove it.
 - Keep `DATABASE_URL` on Laravel Cloud's direct Postgres endpoint, never the `<endpoint>-pooler` host:
   the per-connection `SET TIME ZONE` doesn't survive PgBouncer's transaction pooling.
+  The same goes for `DB_HOST` when `DATABASE_URL` is unset: `src/config/database.rs` builds the URL from the
+  `DB_*` variables the PHP app's Cloud environment injects. `docs/deploy.md` has every variable and the cutover runbook.
 - The session, cache, and queue drivers use the `rust_*` tables (`src/config/drivers.rs`). Never point them
   at PHP's `sessions`, `cache`, `cache_locks`, `jobs`, `failed_jobs`, or `job_batches`, whose columns differ.
 - Passwords stay bcrypt `$2y$` at cost 12 (`BCRYPT_ROUNDS=12`), so the PHP app and the Rust app verify each
