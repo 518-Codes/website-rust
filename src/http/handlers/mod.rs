@@ -15,4 +15,5 @@ pub mod members;
 pub mod region_map;
 pub mod registration;
 pub mod session;
+pub mod storage_files;
 pub mod terminal;
