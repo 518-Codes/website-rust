@@ -20,7 +20,8 @@ pub async fn share_layout(request: Request, next: Next) -> laravel::Result<Respo
     let path = request.path().to_owned();
     let user: Option<User> = request.user().await?;
 
-    laravel::view::share("current_url", request.url());
+    // PHP's `url()->current()` has no trailing slash, even for the home page...
+    laravel::view::share("current_url", request.url().trim_end_matches('/'));
     laravel::view::share("current_path", &path);
     laravel::view::share("nav_section", nav_section(&path));
     laravel::view::share(

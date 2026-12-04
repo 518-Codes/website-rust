@@ -26,7 +26,13 @@ const MEMBER_TOKEN: &str = "2|compat-grace-token-0000000000000000000000000";
 const EXPIRED_TOKEN: &str = "3|compat-linus-token-0000000000000000000000000";
 
 /// Pages a logged-in member can open, and the text that shows they're logged in.
-const MEMBER_PAGES: &[&str] = &["/", "/code-of-conduct"];
+const MEMBER_PAGES: &[&str] = &[
+    "/",
+    "/code-of-conduct",
+    "/events",
+    "/events/wednesday-happy-hour",
+    "/host",
+];
 
 /// Every page of the admin panel. Add each admin page here as it's built, so the test proves an
 /// admin from the PHP database can open it and a member can't.
@@ -41,6 +47,13 @@ const ADDITIVE_MIGRATIONS: &[&str] = &[
 
 fn compat_app() -> Application {
     app::testing::compat().create()
+}
+
+/// An application on its own copy of the fixture, for tests that write through HTTP requests:
+/// a request can't join a test's transaction, and the other tests count these tables.
+fn compat_write_app() -> Application {
+    let url = std::env::var("COMPAT_WRITE_DATABASE_URL").unwrap_or_default();
+    app::testing::compat().with_env("DATABASE_URL", url).create()
 }
 
 /// A higher bcrypt cost than the PHP app's 12, so logging in rehashes.
@@ -364,6 +377,7 @@ async fn the_models_write_values_the_php_app_reads(app: Application) -> laravel:
 
     // The other tests run alongside this one on the same database and count these rows, so the
     // writes stay in a transaction that rolls back.
+    let _email = MEMBER.0;
     let mut transaction = db::begin().await?;
     let rows = transaction
         .scope(async |_| {
@@ -533,6 +547,164 @@ async fn issued_tokens_are_rows_php_sanctum_reads(_app: Application) -> laravel:
         hex::encode(Sha256::digest(plain.as_bytes()))
     );
     assert_eq!(row.try_get::<String>("abilities")?, r#"["*"]"#);
+
+    Ok(())
+}
+
+/// The public events pages render the PHP app's meetups: the published ones, in the right list,
+/// with their photos, and nothing for drafts or cancelled meetups.
+#[laravel::test(app = compat_app)]
+async fn the_events_pages_show_the_php_meetups(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let (_, instant) = fixture_clock()?;
+    app.travel_to(instant);
+
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_see("HAPPENING NOW")
+        .assert_see_in_order(&["Live: Monthly Build Night", "on the calendar", "Wednesday Happy Hour"])
+        .assert_dont_see("Autumn Happy Hour")
+        .assert_dont_see("Draft: ");
+    app.get("/events")
+        .await
+        .assert_ok()
+        .assert_see("7 events · 6 cities")
+        .assert_see_in_order(&[
+            "Live: Monthly Build Night",
+            "Capital Region Hack Day",
+            "events --past",
+            "Autumn Happy Hour",
+            "Summer Rooftop Meetup",
+        ])
+        .assert_dont_see("Draft: ")
+        .assert_dont_see("Cancelled: ");
+
+    let meetups = Meetup::query().with(Meetup::images).get().await?;
+    for meetup in &meetups {
+        let page = app.get(format!("/events/{}", meetup.slug)).await;
+        let calendar = app.get(format!("/events/{}/ics", meetup.slug)).await;
+        if meetup.status != MeetupStatus::Published {
+            page.assert_not_found();
+            calendar.assert_not_found();
+            continue;
+        }
+        page.assert_ok().assert_see(&meetup.title);
+        calendar.assert_ok().assert_see(&format!("UID:{}@518.codes", meetup.id));
+        for image in meetup.images.iter() {
+            page.assert_see_html(&format!(r#"src="/storage/{}""#, image.path));
+        }
+    }
+    app.get("/events/wednesday-happy-hour")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"<a href="/members/grace""#)
+        // The PHP page keeps the organizer's contact email private.
+        .assert_dont_see("hello@518.codes");
+
+    Ok(())
+}
+
+/// RSVPs, accounts, and proposals written from the events pages, as the PHP app reads them.
+#[laravel::test(app = compat_write_app)]
+async fn the_events_pages_write_rows_the_php_app_reads(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let (fixture_now, instant) = fixture_clock()?;
+    app.travel_to(instant);
+    let grace = user(MEMBER.0).await?;
+    let email = MEMBER.0;
+
+    // Grace already RSVP'd to the happy hour, but not to the hack day.
+    app.post("/events/wednesday-happy-hour/rsvp")
+        .from("/events/wednesday-happy-hour")
+        .form([("name", "Grace Again"), ("email", MEMBER.0)])
+        .await
+        .assert_invalid_messages(&[("email", "This email is already registered for this event.")]);
+    app.post("/events/capital-region-hack-day/rsvp")
+        .form([("name", "Grace Hopper"), ("email", MEMBER.0)])
+        .await
+        .assert_redirect_to("/events/capital-region-hack-day");
+
+    let guest = app
+        .post("/events/capital-region-hack-day/rsvp")
+        .form([("name", "Ada Lovelace"), ("email", "lovelace@example.com")])
+        .await;
+    app.post("/events/capital-region-hack-day/account")
+        .with_cookies_from(&guest)
+        .form([("newPassword", "analytical-engine")])
+        .await
+        .assert_authenticated();
+
+    app.post("/host")
+        .form([
+            ("title", "Albany Rust Night"),
+            ("location", "Troy Public Library, 100 2nd St, Troy, NY"),
+            ("proposed_date", "2027-01-15T18:30"),
+            ("description", "Rust and systems programming."),
+            ("contact_email", "organiser@example.com"),
+        ])
+        .await
+        .assert_redirect_to("/host");
+
+    let rows = db::query!(
+        "SELECT r.email, r.user_id, CAST(r.created_at AS TEXT) AS created_at,
+            u.username, u.password, CAST(u.notification_preferences AS TEXT) AS preferences
+        FROM rsvps r JOIN meetups m ON m.id = r.meetup_id LEFT JOIN users u ON u.id = r.user_id
+        WHERE m.slug = 'capital-region-hack-day' AND r.email IN ({email}, 'lovelace@example.com')
+        ORDER BY r.email"
+    )
+    .select()
+    .await?;
+    let proposals = db::query!(
+        "SELECT status, slug, CAST(starts_at AS TEXT) AS starts_at, CAST(ends_at AS TEXT) AS ends_at,
+            contact_email, what_to_expect
+        FROM meetups WHERE title = 'Albany Rust Night'"
+    )
+    .select()
+    .await?;
+
+    let [grace_rsvp, lovelace] = &rows[..] else {
+        panic!("expected two RSVPs, got {}", rows.len());
+    };
+    assert_eq!(
+        grace_rsvp.try_get::<i64>("user_id")?,
+        grace.id as i64,
+        "an RSVP links to the member by email"
+    );
+    // As in the test above, only PostgreSQL connections stamp `created_at` in New York time.
+    if !std::env::var("COMPAT_DATABASE_URL").unwrap().starts_with("sqlite:") {
+        assert_eq!(
+            grace_rsvp.try_get::<String>("created_at")?,
+            fixture_now.to_string(),
+            "New York wall-clock time"
+        );
+    }
+    assert_eq!(lovelace.try_get::<String>("username")?, "ada-lovelace");
+    let hash = lovelace.try_get::<String>("password")?;
+    assert!(hash.starts_with("$2y$12$"), "PHP's bcrypt cost and prefix");
+    assert_eq!(
+        lovelace.try_get::<Option<String>>("preferences")?,
+        None,
+        "the PHP app's defaults apply"
+    );
+
+    let [proposal] = &proposals[..] else {
+        panic!("expected one proposal, got {}", proposals.len());
+    };
+    assert_eq!(proposal.try_get::<String>("status")?, "draft");
+    assert!(proposal.try_get::<String>("slug")?.starts_with("albany-rust-night-"));
+    assert_eq!(
+        proposal.try_get::<String>("starts_at")?,
+        "2027-01-15 18:30:00",
+        "the wall-clock time typed"
+    );
+    assert_eq!(proposal.try_get::<Option<String>>("ends_at")?, None);
+    assert_eq!(proposal.try_get::<Option<String>>("what_to_expect")?, None);
+    assert_eq!(proposal.try_get::<String>("contact_email")?, "organiser@example.com");
 
     Ok(())
 }
