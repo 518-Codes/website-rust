@@ -1,5 +1,6 @@
 mod inspire;
 mod preview_mail;
+mod probe_storage;
 mod send_meetup_reminders;
 
 use laravel::schedule::{self, Schedule};

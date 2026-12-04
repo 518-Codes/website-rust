@@ -125,7 +125,7 @@
                     <div class="sidebar-identity">
                         <div class="profile-avatar-sm">
                             {% if avatar_url %}
-                                <img src="{{ avatar_url }}" alt="{{ member.name }}">
+                                <img src="{{ avatar_url }}" alt="{{ member.name }}" data-initials="{{ initials }}" onerror="this.replaceWith(this.dataset.initials)">
                             {% else %}
                                 {{ initials }}
                             {% endif %}

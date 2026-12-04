@@ -41,16 +41,17 @@ pub fn event(meetup: &Meetup) -> Value {
     })
 }
 
-/// `V1\MemberResource`: a member's public profile. With `profile`, it adds the member's skills,
-/// experiences, and projects, which must be loaded, as the PHP resource does when they're loaded.
-pub fn member(user: &User, profile: bool) -> Value {
+/// `V1\MemberResource`: a member's public profile, with the URL from [`User::avatar_url`]. With
+/// `profile`, it adds the member's skills, experiences, and projects, which must be loaded, as the
+/// PHP resource does when they're loaded.
+pub fn member(user: &User, avatar_url: Option<String>, profile: bool) -> Value {
     let mut member = json!({
         "username": user.username,
         "name": user.name,
         "headline": user.headline,
         "bio": user.bio,
         "company": user.company,
-        "avatar_url": user.avatar_path.as_deref().map(avatar_url),
+        "avatar_url": avatar_url,
         "links": {
             "website": user.website_url,
             "github": user.github_url,
@@ -95,9 +96,9 @@ pub fn member(user: &User, profile: bool) -> Value {
 }
 
 /// `V1\MeResource`: the member's own profile, with their email and notification settings.
-pub fn me(user: &User, profile: bool) -> Value {
+pub fn me(user: &User, avatar_url: Option<String>, profile: bool) -> Value {
     let preferences = user.notification_preferences();
-    let mut me = member(user, profile);
+    let mut me = member(user, avatar_url, profile);
     let fields = me.as_object_mut().expect("a member is an object");
     fields.insert("email".into(), json!(user.email));
     fields.insert(
@@ -145,11 +146,6 @@ pub fn paginated<T>(page: &Paginator<T>, resource: impl Fn(&T) -> Value) -> Valu
             "total": paginator["total"],
         },
     })
-}
-
-/// `Storage::url` on the PHP app's default `local` disk, which serves files from `/storage`.
-fn avatar_url(path: &str) -> String {
-    format!("/storage/{path}")
 }
 
 /// A route parameter as Laravel's URL generator encodes it. Slugs and usernames are letters,

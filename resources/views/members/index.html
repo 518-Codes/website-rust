@@ -53,7 +53,7 @@
                     <a href="/members/{{ member.username }}" class="member-card">
                         <div class="member-avatar">
                             {% if member.avatar_url %}
-                                <img src="{{ member.avatar_url }}" alt="{{ member.name }}">
+                                <img src="{{ member.avatar_url }}" alt="{{ member.name }}" data-initials="{{ member.initials }}" onerror="this.replaceWith(this.dataset.initials)">
                             {% else %}
                                 {{ member.initials }}
                             {% endif %}

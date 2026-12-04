@@ -87,7 +87,8 @@ Every page is reviewed as before (PHP site) and after (Rust site) screenshots ag
 desktop (1440×900) and mobile (390×844), full page.
 
 - `docs/screenshots/manifest.json` lists every page: `slug`, `title`, `area`, `php_path`, `rust_path`
-  (null until the page is built), and `login` (`guest`, `member`, or `admin`).
+  (null until the page is built), and `login` (`guest`, `member`, or `admin`). `setup` and `teardown` are SQL
+  statements run on each site's SQLite database around the page's shots, for a state the fixture lacks.
 - When you build a page, set its `rust_path`, then run `scripts/screenshots/capture.sh --shots after <slug> ...`.
   The script builds a fresh SQLite fixture with the PHP app, serves it with both sites, and saves
   `docs/screenshots/<slug>/{before,after}-{desktop,mobile}.png` (each under 500 KB).

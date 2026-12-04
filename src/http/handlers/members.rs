@@ -265,7 +265,7 @@ pub async fn update(mut member: User, Valid(form): Valid<UpdateProfile>) -> lara
     }
 
     let avatar_path = match form.avatar {
-        Some(avatar) => Some(avatar.store("avatars").disk("public").await?),
+        Some(avatar) => Some(avatar.store(User::AVATAR_DIRECTORY).disk(User::AVATAR_DISK).await?),
         None => member.avatar_path.clone(),
     };
 

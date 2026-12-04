@@ -1,7 +1,8 @@
 // Capture the pages in docs/screenshots/manifest.json with agent-browser. Run it through
 // scripts/screenshots/capture.sh, which starts both sites against the same fixture first.
 //
-//   node scripts/screenshots/capture.mjs --php <url> --rust <url> [--shots before,after] [slug ...]
+//   node scripts/screenshots/capture.mjs --php <url> --rust <url> --php-db <sqlite> --rust-db <sqlite> \
+//       [--shots before,after] [slug ...]
 //
 // Each page is captured full page at every viewport in the manifest into
 // docs/screenshots/<slug>/{before,after}-{desktop,mobile}.png: before from the PHP site's
@@ -9,6 +10,8 @@
 // page's optional `steps`, agent-browser commands such as ["fill", "#title", "Rust Night"]. Pages that need a
 // login share one browser session per site and login, which logs in once through that site's
 // own login code with the fixture's credentials.
+// A page's optional `setup` and `teardown` are SQL run on that site's SQLite database before and after
+// its shots, for a state the fixture doesn't have, such as an avatar whose file is missing.
 // A page's optional `viewports` limits it to some of the manifest's viewports, such as
 // ["mobile"] for the admin panel's sidebar drawer.
 import { execFileSync } from 'node:child_process';
@@ -28,13 +31,15 @@ for (let args = process.argv.slice(2); args.length > 0;) {
     const arg = args.shift();
     if (arg === '--php') options.php = args.shift();
     else if (arg === '--rust') options.rust = args.shift();
+    else if (arg === '--php-db') options.phpDatabase = args.shift();
+    else if (arg === '--rust-db') options.rustDatabase = args.shift();
     else if (arg === '--shots') options.shots = args.shift().split(',');
     else options.slugs.push(arg);
 }
 
 const sites = {
-    before: { base: options.php, path: (page) => page.php_path, logIn: logInToPhp },
-    after: { base: options.rust, path: (page) => page.rust_path, logIn: logInToRust },
+    before: { base: options.php, database: options.phpDatabase, path: (page) => page.php_path, logIn: logInToPhp },
+    after: { base: options.rust, database: options.rustDatabase, path: (page) => page.rust_path, logIn: logInToRust },
 };
 
 function browser(session, ...args) {
@@ -42,6 +47,10 @@ function browser(session, ...args) {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
     });
+}
+
+function sql(database, statements = []) {
+    for (const statement of statements) execFileSync('sqlite3', [database, statement]);
 }
 
 /** PHP's /login is a Livewire component, so call its own `login` action, as its form does. */
@@ -98,6 +107,7 @@ for (const shot of options.shots) {
         if (login !== 'guest') site.logIn(session, site.base, credentials[login]);
 
         for (const page of pages) {
+            sql(site.database, page.setup);
             for (const [viewport, [width, height]] of Object.entries(manifest.viewports)) {
                 if (page.viewports && !page.viewports.includes(viewport)) continue;
                 const directory = join(repo, 'docs/screenshots', page.slug);
@@ -131,6 +141,7 @@ for (const shot of options.shots) {
                     console.error(`FAILED ${shot} ${viewport} ${page.slug}: ${error.stderr || error.message}`);
                 }
             }
+            sql(site.database, page.teardown);
         }
         browser(session, 'close');
     }

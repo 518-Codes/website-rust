@@ -8,6 +8,7 @@ environment variable it reads, every Cloud resource it needs, and a step-by-step
 
 - [How Cloud builds and runs the app](#how-cloud-builds-and-runs-the-app)
 - [Cloud resources](#cloud-resources)
+- [Object storage](#object-storage)
 - [Environment variables](#environment-variables)
 - [Queues](#queues)
 - [Scheduler](#scheduler)
@@ -67,7 +68,7 @@ organization, not the application, so the new application attaches the same ones
 | Resource | Production setting | How to attach it to the Rust application |
 | --- | --- | --- |
 | Database | Laravel Serverless Postgres 18 cluster `518codes`, database `main`, the **direct** endpoint | **Add database**, choose the existing cluster and the `main` database. Cloud injects `DATABASE_URL`. Never switch to the `-pooler` host (below). |
-| Object storage | Bucket `518_codes` as the default disk | **Add bucket**, choose the existing bucket and mark it the default disk. Cloud sets `LARAVEL_CLOUD_DISK_CONFIG` and `FILESYSTEM_DISK`. No Cargo feature is needed. |
+| Object storage | Bucket `518_codes`, public, disk name `public`, the default disk | **Add bucket**, choose the existing bucket, name the disk `public`, and mark it the default disk. Cloud sets `LARAVEL_CLOUD_DISK_CONFIG` and `FILESYSTEM_DISK`. No Cargo feature is needed. See [Object storage](#object-storage). |
 | Queue | One managed queue named `default`, marked as the default | **Add compute → Managed queue**, new and empty. Cloud sets `QUEUE_CONNECTION=cloud`. Never reuse the PHP application's queue; see [Queues](#queues). |
 | Cache | None | Don't attach one. The cache is the `rust_cache` table. |
 | Email | Cloud's Resend integration, sending as `hello@updates.518.codes`, "518 Codes" | **Add email** at cutover. Cloud sets `MAIL_MAILER=resend`, `RESEND_API_KEY`, and the sender. |
@@ -94,6 +95,45 @@ With no `DATABASE_URL`, the app builds `postgres://user:password@host:port/datab
 accepted as a complete URL. A set `DATABASE_URL` always wins. So whichever set of variables Cloud injects, attaching
 the existing database works without code or variable changes. Connections negotiate TLS (`sslmode=prefer`), as the
 PHP app's did.
+
+## Object storage
+
+Cloud describes each attached bucket in `LARAVEL_CLOUD_DISK_CONFIG`, a JSON array with one entry per bucket (`disk`,
+`is_default`, `bucket`, `access_key_id`, `access_key_secret`, `endpoint`, `url`, and so on). Laravel Rust reads it on
+startup and adds a disk for each entry under the entry's `disk` name, **replacing any built-in disk with that name**.
+The bucket marked `is_default` becomes the default disk, as `FILESYSTEM_DISK` says too. No credentials or endpoints
+are in the code or its configuration.
+
+The production bucket is attached with the disk name `public`, so on Cloud the framework's local `public` disk
+(`storage/app/public`) is gone and `public` **is the bucket**:
+
+- **Avatar uploads** go to `store("avatars").disk("public")`, so they land in the bucket under `avatars/`, as the PHP
+  app's `store('avatars', 'public')` puts them there. Nothing is written to the instance's own disk.
+- **URLs** for avatars and meetup photos come from the disk's `url` (`https://fls-….laravel.cloud/avatars/…`), in the
+  pages and in the API's `avatar_url`, the same URL PHP's `Storage::url` gives.
+- **`/storage/{path}`** is a route that serves the `public` disk. On Cloud it streams the file from the bucket
+  through the app (and answers a missing one with the site's 404 page). The app never links to it on Cloud; it only
+  keeps old `/storage/...` URLs working. Use the bucket's URL for anything new.
+- Without `LARAVEL_CLOUD_DISK_CONFIG`, as in development and CI, `public` is the local directory `storage/app/public`
+  served from `/storage`, and `FILESYSTEM_DISK` defaults to `local`.
+
+**The disk must be named `public`.** If the bucket were attached under another name, avatar uploads would go to the
+local `public` disk on the instance and disappear on the next deploy.
+
+### Missing files
+
+The database never checks that a file exists. When an avatar's file is missing from the bucket, the page shows the
+member's initials, as it does for a member with no avatar: the `<img>` has an `onerror` handler that replaces it
+with the initials (`data-initials`) in the browser. That costs nothing on the server, where checking every
+avatar on every page view would mean one bucket request per avatar per view. The API's `avatar_url` is the stored
+file's URL, as PHP's is. `users.avatar_path` is never changed.
+
+### Checking the bucket on Cloud
+
+`website storage:probe` stores a 1×1 PNG at `avatars/probe-<random>.png` on the `public` disk and prints which kind
+of disk it is, the path, and the public URL. `Disk: public (Laravel Cloud bucket)` means Cloud's configuration was
+read; `local directory` means it wasn't. Fetch the URL, then clean up with `website storage:probe --delete <path>`,
+which only deletes probe files.
 
 ## Environment variables
 
@@ -163,8 +203,8 @@ Sessions, the cache, and the queue use `rust_*` tables, never the PHP app's `ses
 | `RESEND_API_KEY` | Resend credentials | none | Cloud's email integration |
 | `MAIL_QUEUE_CONNECTION`, `MAIL_QUEUE`, `MAIL_LOGO_URL` | Queue for queued mail, logo in the mail theme | default connection, none, none | unset |
 | `DISCORD_WEBHOOK_URL` | Organizers' Discord channel. New RSVPs, members, event proposals, and published meetups post here; blank posts nothing | none | The same secret the PHP app has |
-| `FILESYSTEM_DISK` | Default disk | `local` | Cloud, when the bucket is the default disk |
-| `LARAVEL_CLOUD_DISK_CONFIG` | Describes the attached buckets; each becomes a disk | none | Cloud |
+| `FILESYSTEM_DISK` | Default disk | `local` | Cloud: `public`, the bucket |
+| `LARAVEL_CLOUD_DISK_CONFIG` | Describes the attached buckets; each becomes a disk under its `disk` name, replacing a built-in disk with that name. See [Object storage](#object-storage) | none | Cloud |
 | `LOG_CHANNEL`, `LARAVEL_CLOUD_LOG_SOCKET` | Where logs go | `stderr`, `unix:///tmp/cloud-init.sock` | Cloud: `laravel-cloud-socket` |
 | `LOG_LEVEL` (or `RUST_LOG`), `LOG_FORMAT`, `LOG_DAILY_DAYS` | What is logged and how | `info`, text, `14` | unset |
 
@@ -260,7 +300,7 @@ one short window.
 
 1. Add the existing `518codes` database cluster, database `main`, on its direct endpoint. Check that Cloud's
    injected variables (`DATABASE_URL`, or `DB_HOST` and friends) don't mention `-pooler`.
-2. Add the existing `518_codes` bucket and mark it the default disk.
+2. Add the existing `518_codes` bucket, name its disk `public`, and mark it the default disk.
 3. Add a managed queue named `default`, marked as the default. It starts empty and isolated from the PHP queue.
 
 *Undo: detach each resource from the Rust application. They stay attached to the PHP application.*
@@ -274,7 +314,10 @@ the queue to the production database (three migrations, so three new rows in `mi
 Verify, without submitting any form except logging in:
 
 - `/up`, `/`, `/events`, an event page whose gallery images come from the bucket, `/map`, `/members`, a member
-  profile with an avatar, `/api/v1/events`, `/api/docs`, `/code-of-conduct`.
+  profile with an avatar, `/api/v1/events`, `/api/v1/members` (its `avatar_url` is the bucket's URL), `/api/docs`,
+  `/code-of-conduct`.
+- `website storage:probe` prints `Disk: public (Laravel Cloud bucket)` and a URL that opens in the bucket; then
+  `website storage:probe --delete <the printed path>`. It touches no database row.
 - Event times show New York time, matching the PHP site (a wrong offset means the connection is on the pooler).
 - Log in as an organizer with their existing password, open `/admin` and a meetup edit page.
 - Compare against the PHP site with the same pages. The Cloud logs show no errors.
@@ -331,10 +374,9 @@ Each of these is independent, and the data is shared, so a rollback loses nothin
   do. After a rollback people sign in again on the PHP site; its sessions are still in `sessions`.
 - **Rate limits start empty.** The counters are in `rust_cache`, so a deploy or a second instance doesn't reset them.
   They are not shared with PHP's `cache` table.
-- **Profile photos upload to the `public` disk.** The PHP app did too, and both show a photo from the default disk's
-  URL. On Cloud the default disk is the bucket and the `public` disk is local to each instance, so a photo uploaded on
-  Cloud doesn't survive a redeploy and isn't served from the bucket's URL. Moving avatar uploads to the default
-  disk fixes it, and is a decision for the organizers; photos already in the bucket work.
+- **Profile photos live in the bucket.** They upload to the `public` disk, as the PHP app's did, and on Cloud that disk
+  is the bucket, so photos survive redeploys and PHP and Rust show the same files at the same URLs. A photo whose file
+  is missing shows the member's initials instead of a broken image. See [Object storage](#object-storage).
 - **Admin panel.** It is rebuilt in React under `/admin`, on Filament's URLs, but it isn't Filament, so it looks
   different.
 - **Seed data.** `website db:seed team` and `website db:seed mock_map_events` are the PHP app's `TeamSeeder` and

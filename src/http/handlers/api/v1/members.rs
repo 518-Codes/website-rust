@@ -1,5 +1,7 @@
 //! `GET /api/v1/members` and `GET /api/v1/members/{username}`: the public member directory.
 
+use std::collections::HashMap;
+
 use laravel::db;
 use laravel::prelude::*;
 
@@ -25,8 +27,13 @@ pub async fn index(request: Request) -> laravel::Result<PhpJson> {
         .paginate(per_page)
         .await?;
 
+    let mut avatars = HashMap::new();
+    for member in members.items() {
+        avatars.insert(member.id, member.avatar_url().await?);
+    }
+
     Ok(PhpJson(resources::paginated(&members, |member| {
-        resources::member(member, false)
+        resources::member(member, avatars[&member.id].clone(), false)
     })))
 }
 
@@ -35,8 +42,9 @@ pub async fn show(Params(username): Params<String>) -> laravel::Result<PhpJson> 
         .await?
         .ok_or_else(|| not_found("User", &username))?;
     load_profile(&mut member).await?;
+    let avatar_url = member.avatar_url().await?;
 
-    Ok(PhpJson(resources::wrap(resources::member(&member, true))))
+    Ok(PhpJson(resources::wrap(resources::member(&member, avatar_url, true))))
 }
 
 /// A member's skills, experiences (newest first), and projects.
