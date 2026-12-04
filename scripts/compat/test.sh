@@ -37,6 +37,9 @@ for engine in $engines; do
     COMPAT_REQUIRED=1 COMPAT_DATABASE_URL="$url" COMPAT_WRITE_DATABASE_URL="$write_url" \
         COMPAT_FIXTURE_NOW="$fixture_now" COMPAT_FIXTURE_EPOCH="$fixture_epoch" \
         cargo test --quiet --test compat -- --test-threads=4
+    # The admin panel's writes commit, so they run after tests/compat.rs has counted the rows.
+    COMPAT_REQUIRED=1 COMPAT_DATABASE_URL="$url" COMPAT_FIXTURE_NOW="$fixture_now" COMPAT_FIXTURE_EPOCH="$fixture_epoch" \
+        cargo test --quiet --test compat_admin -- --test-threads=1
 
     case "$engine" in
         sqlite) hash="$(sqlite3 "$out/compat_test.sqlite" "select password from users where email='unverified@518.codes'")" ;;

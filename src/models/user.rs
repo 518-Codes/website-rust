@@ -134,6 +134,16 @@ impl Default for NotificationPreferences {
     }
 }
 
+/// Who may use the admin panel, as the PHP app's `User::canAccessPanel` decided.
+pub struct AdminPolicy;
+
+#[policy]
+impl AdminPolicy {
+    pub fn access_panel(user: &User) -> bool {
+        user.is_admin
+    }
+}
+
 #[factory(User)]
 pub struct UserFactory;
 
