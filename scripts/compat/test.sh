@@ -5,8 +5,9 @@
 #
 # Build the fixture first with scripts/compat/fixture.sh (it reuses the PHP checkout). Each
 # engine gets its own restored copy (storage/compat/compat_test.sqlite, or database
-# `website_compat_test`), because the tests migrate it and log in, and a second one
-# (`compat_write`) for the tests that write through HTTP requests. On PostgreSQL it first checks
+# `website_compat_test`), because the tests migrate it and log in, a second one
+# (`compat_write`) for the tests that write through HTTP requests, and a third (`compat_notify`)
+# for the tests that send notifications. On PostgreSQL it first checks
 # that the fixture still matches tests/fixtures/production-schema.sql. Afterwards it checks with PHP's
 # own password_verify that the hash the Rust app rehashed still works for the PHP app.
 set -euo pipefail
@@ -34,7 +35,10 @@ for engine in $engines; do
     if [ "$engine" = sqlite ]; then url="$(restore sqlite compat_test)"; else url="$(restore "$engine" website_compat_test)"; fi
     # Requests can't join a test's transaction, so tests that write through HTTP get their own copy.
     if [ "$engine" = sqlite ]; then write_url="$(restore sqlite compat_write)"; else write_url="$(restore "$engine" website_compat_write)"; fi
+    # Notifications commit their writes, because model events and queued mail wait for the commit.
+    if [ "$engine" = sqlite ]; then notify_url="$(restore sqlite compat_notify)"; else notify_url="$(restore "$engine" website_compat_notify)"; fi
     COMPAT_REQUIRED=1 COMPAT_DATABASE_URL="$url" COMPAT_WRITE_DATABASE_URL="$write_url" \
+        COMPAT_NOTIFICATIONS_DATABASE_URL="$notify_url" \
         COMPAT_FIXTURE_NOW="$fixture_now" COMPAT_FIXTURE_EPOCH="$fixture_epoch" \
         cargo test --quiet --test compat -- --test-threads=4
     # The admin panel's writes commit, so they run after tests/compat.rs has counted the rows.

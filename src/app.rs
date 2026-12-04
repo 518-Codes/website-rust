@@ -25,6 +25,9 @@ pub fn configure() -> ApplicationBuilder {
                 .share("discord_url", DISCORD_URL)
                 .share("cities", CITIES)
                 .share("footer_rule", "─".repeat(400));
+            views.minijinja(|environment| {
+                environment.add_function("year", || laravel::now().year());
+            });
         })
         .with_routing(|routing, _| {
             routing

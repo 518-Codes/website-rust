@@ -1,0 +1,77 @@
+{#-
+    The mail components, in the PHP app's terminal-green theme (vendor/mail/html/*.blade.php and
+    themes/default.css). Each email renders twice: `mail_text` is true in the render that becomes
+    its plain text body.
+-#}
+
+{% macro button(label, url, color="primary", align="center") -%}
+{%- if mail_text -%}
+<p><a href="{{ url }}">{{ label }}</a></p>
+{%- else -%}
+{%- set background = "#FF3DAA" if color == "error" else "#5EFC8D" -%}
+<table class="action" align="{{ align }}" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin: 30px auto; padding: 0; width: 100%; text-align: center;">
+<tr>
+<td align="{{ align }}">
+<table border="0" cellpadding="0" cellspacing="0" role="presentation">
+<tr>
+<td bgcolor="{{ background }}" style="background-color: {{ background }};">
+<a href="{{ url }}" class="button button-{{ color }}" target="_blank" rel="noopener" style="display: inline-block; padding: 8px 18px; background-color: {{ background }}; color: #0B0F0B; font-size: 13px; font-weight: bold; letter-spacing: 0.05em; text-decoration: none; text-transform: uppercase; word-break: normal;">{{ label }}</a>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro panel() -%}
+{%- if mail_text -%}
+<blockquote>{{ caller() }}</blockquote>
+{%- else -%}
+<table class="panel" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin: 21px 0; border-left: 4px solid #5EFC8D;">
+<tr>
+<td class="panel-content" bgcolor="#0d130d" style="padding: 16px; background-color: #0d130d; color: #E6FFE6;">{{ caller() }}</td>
+</tr>
+</table>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro table() -%}
+<div class="table">{{ caller() }}</div>
+{%- endmacro %}
+
+{% macro subcopy() -%}
+<table class="subcopy" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top: 25px; padding-top: 25px; border-top: 1px solid #2a3a2a;">
+<tr>
+<td style="padding-bottom: 13px; color: #7ab87a; font-size: 13px; line-height: 1.6em;">{{ caller() }}</td>
+</tr>
+</table>
+{%- endmacro %}
+
+{% macro header(name, url, logo=none) -%}
+<tr>
+<td class="header" style="padding: 25px 0; text-align: center;">
+<a href="{{ url }}" style="display: inline-block; color: #5EFC8D; font-size: 20px; font-weight: bold; letter-spacing: 0.08em; text-decoration: none;">&gt; 518.codes</a>
+</td>
+</tr>
+{%- endmacro %}
+
+{% macro footer() -%}
+{%- if mail_text -%}
+<p>{{ caller() }}</p>
+{%- else -%}
+<tr>
+<td>
+<table class="footer" align="center" width="570" cellpadding="0" cellspacing="0" role="presentation" style="width: 570px; margin: 0 auto; padding: 0; text-align: center;">
+<tr>
+<td class="content-cell" align="center" style="padding: 32px; max-width: 100vw;">
+<p style="margin: 8px 0 12px; color: #4a7a4a; font-size: 12px; letter-spacing: 0.03em; line-height: 1.6em; text-align: center;">{{ caller() }}</p>
+<p style="margin: 0; color: #2a4a2a; font-size: 11px; letter-spacing: 0.03em; line-height: 1.6em; text-align: center;">518.codes &mdash; capital region dev community</p>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+{%- endif -%}
+{%- endmacro %}

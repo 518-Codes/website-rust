@@ -1,0 +1,14 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+{% import "mail.macros" as lines %}
+
+{% block content %}
+{{ lines.heading("Hey " ~ name ~ "!") }}
+{% call lines.line() %}You're confirmed for <strong>{{ event.title }}</strong>.{% endcall %}
+{{ lines.details(event, expect=true) }}
+{{ mail.button("View Event", event.url) }}
+{% call lines.line() %}See you there!{% endcall %}
+{{ lines.regards() }}
+{% endblock %}
+
+{% block subcopy %}{% call mail.subcopy() %}{{ lines.trouble("View Event", event.url) }}{% endcall %}{% endblock %}

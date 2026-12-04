@@ -10,6 +10,7 @@ on Laravel Cloud, Neon), so it fits that schema rather than the other way around
 - `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`).
 - `src/http/handlers/` — Request handlers organized by resource; `admin/` for the admin panel.
 - `src/http/middleware/` — `share_layout` (layout data for views), `require_admin`, `HandleInertiaRequests`.
+- `src/listeners/`, `src/notifications.rs`, `src/mail.rs`, `src/services.rs` — The PHP observers and Discord alerts as model-event listeners, the queued mail notifications, their mailables (views in `resources/views/mail`, theme in `resources/views/vendor/laravel/mail`), and the Discord webhook. `src/console/` — `notifications:send-reminders` and `mail:preview`.
 - `src/models/` — Models, enums, and factories, one file per domain. `local_time.rs` holds `LocalDateTime`.
 - `src/config/` — `database.rs` (time precision, PostgreSQL time zone) and `drivers.rs` (the `rust_*` tables).
 - `database/migrations/` — 21 migrations named exactly like the PHP ones, plus additive `rust_*` migrations.
