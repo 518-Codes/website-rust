@@ -9,6 +9,8 @@
 // page's optional `steps`, agent-browser commands such as ["fill", "#title", "Rust Night"]. Pages that need a
 // login share one browser session per site and login, which logs in once through that site's
 // own login code with the fixture's credentials.
+// A page's optional `viewports` limits it to some of the manifest's viewports, such as
+// ["mobile"] for the admin panel's sidebar drawer.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -97,6 +99,7 @@ for (const shot of options.shots) {
 
         for (const page of pages) {
             for (const [viewport, [width, height]] of Object.entries(manifest.viewports)) {
+                if (page.viewports && !page.viewports.includes(viewport)) continue;
                 const directory = join(repo, 'docs/screenshots', page.slug);
                 const file = join(directory, `${shot}-${viewport}.png`);
                 mkdirSync(directory, { recursive: true });

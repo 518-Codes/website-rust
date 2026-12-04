@@ -15,4 +15,4 @@ pub use personal_access_token::{PersonalAccessToken, Tokenable};
 pub use profile::{Experience, Project, Skill};
 pub use rsvp::Rsvp;
 pub use tag::{Image, Imageable, Tag};
-pub use user::{NotificationPreferences, User, UserFactory, UserPolicy};
+pub use user::{AdminPolicy, NotificationPreferences, User, UserFactory, UserPolicy};

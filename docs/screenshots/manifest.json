@@ -322,7 +322,7 @@
             "title": "Admin: log in",
             "area": "admin",
             "php_path": "/admin/login",
-            "rust_path": null,
+            "rust_path": "/admin/login",
             "login": "guest"
         },
         {
@@ -330,7 +330,7 @@
             "title": "Admin: dashboard",
             "area": "admin",
             "php_path": "/admin",
-            "rust_path": null,
+            "rust_path": "/admin",
             "login": "admin"
         },
         {
@@ -338,7 +338,7 @@
             "title": "Admin: meetups",
             "area": "admin",
             "php_path": "/admin/meetups",
-            "rust_path": null,
+            "rust_path": "/admin/meetups",
             "login": "admin"
         },
         {
@@ -346,7 +346,7 @@
             "title": "Admin: new meetup",
             "area": "admin",
             "php_path": "/admin/meetups/create",
-            "rust_path": null,
+            "rust_path": "/admin/meetups/create",
             "login": "admin"
         },
         {
@@ -354,7 +354,7 @@
             "title": "Admin: edit meetup",
             "area": "admin",
             "php_path": "/admin/meetups/1/edit",
-            "rust_path": null,
+            "rust_path": "/admin/meetups/1/edit",
             "login": "admin"
         },
         {
@@ -362,7 +362,7 @@
             "title": "Admin: meetup RSVPs (relation manager)",
             "area": "admin",
             "php_path": "/admin/meetups/1/edit?relation=0",
-            "rust_path": null,
+            "rust_path": "/admin/meetups/1/edit",
             "login": "admin"
         },
         {
@@ -370,7 +370,7 @@
             "title": "Admin: RSVPs",
             "area": "admin",
             "php_path": "/admin/rsvps",
-            "rust_path": null,
+            "rust_path": "/admin/rsvps",
             "login": "admin"
         },
         {
@@ -378,7 +378,7 @@
             "title": "Admin: skills",
             "area": "admin",
             "php_path": "/admin/skills",
-            "rust_path": null,
+            "rust_path": "/admin/skills",
             "login": "admin"
         },
         {
@@ -386,7 +386,7 @@
             "title": "Admin: new skill",
             "area": "admin",
             "php_path": "/admin/skills/create",
-            "rust_path": null,
+            "rust_path": "/admin/skills/create",
             "login": "admin"
         },
         {
@@ -394,7 +394,7 @@
             "title": "Admin: edit skill",
             "area": "admin",
             "php_path": "/admin/skills/1/edit",
-            "rust_path": null,
+            "rust_path": "/admin/skills/1/edit",
             "login": "admin"
         },
         {
@@ -402,7 +402,7 @@
             "title": "Admin: tags",
             "area": "admin",
             "php_path": "/admin/tags",
-            "rust_path": null,
+            "rust_path": "/admin/tags",
             "login": "admin"
         },
         {
@@ -410,7 +410,7 @@
             "title": "Admin: new tag",
             "area": "admin",
             "php_path": "/admin/tags/create",
-            "rust_path": null,
+            "rust_path": "/admin/tags/create",
             "login": "admin"
         },
         {
@@ -418,7 +418,7 @@
             "title": "Admin: edit tag",
             "area": "admin",
             "php_path": "/admin/tags/1/edit",
-            "rust_path": null,
+            "rust_path": "/admin/tags/1/edit",
             "login": "admin"
         },
         {
@@ -426,7 +426,7 @@
             "title": "Admin: users",
             "area": "admin",
             "php_path": "/admin/users",
-            "rust_path": null,
+            "rust_path": "/admin/users",
             "login": "admin"
         },
         {
@@ -434,8 +434,85 @@
             "title": "Admin: edit user",
             "area": "admin",
             "php_path": "/admin/users/2/edit",
-            "rust_path": null,
+            "rust_path": "/admin/users/2/edit",
             "login": "admin"
+        },
+        {
+            "slug": "admin-meetups-create-errors",
+            "title": "Create meetup: validation errors",
+            "area": "admin",
+            "php_path": "/admin/meetups/create",
+            "rust_path": "/admin/meetups/create",
+            "login": "admin",
+            "steps": [
+                ["eval", "document.querySelectorAll('form').forEach((form) => (form.noValidate = true))"],
+                ["find", "role", "button", "click", "--name", "Create", "--exact"]
+            ]
+        },
+        {
+            "slug": "admin-meetups-filtered",
+            "title": "Meetups: searched for \"troy\"",
+            "area": "admin",
+            "php_path": "/admin/meetups?search=troy",
+            "rust_path": "/admin/meetups?search=troy",
+            "login": "admin"
+        },
+        {
+            "slug": "admin-meetups-delete-modal",
+            "title": "Meetups: delete confirmation",
+            "area": "admin",
+            "php_path": "/admin/meetups",
+            "rust_path": "/admin/meetups",
+            "login": "admin",
+            "steps": [
+                ["eval", "document.querySelector('tbody tr button[aria-label=\"Actions\"]').click()"],
+                [
+                    "eval",
+                    "var b = [...document.querySelectorAll('button')].filter((e) => e.textContent.trim() === 'Delete' || e.getAttribute('aria-label') === 'Delete'); (b.find((e) => e.offsetParent) || b[0]).click()"
+                ]
+            ]
+        },
+        {
+            "slug": "admin-meetups-duplicate-modal",
+            "title": "Meetups: duplicate to next week",
+            "area": "admin",
+            "php_path": "/admin/meetups",
+            "rust_path": "/admin/meetups",
+            "login": "admin",
+            "steps": [
+                ["eval", "document.querySelector('tbody tr button[aria-label=\"Actions\"]').click()"],
+                [
+                    "eval",
+                    "var b = [...document.querySelectorAll('button')].filter((e) => e.textContent.trim() === 'Duplicate to next week' || e.getAttribute('aria-label') === 'Duplicate to next week'); (b.find((e) => e.offsetParent) || b[0]).click()"
+                ]
+            ]
+        },
+        {
+            "slug": "admin-tags-create-errors",
+            "title": "Create tag: validation errors",
+            "area": "admin",
+            "php_path": "/admin/tags/create",
+            "rust_path": "/admin/tags/create",
+            "login": "admin",
+            "steps": [
+                ["eval", "document.querySelectorAll('form').forEach((form) => (form.noValidate = true))"],
+                ["find", "role", "button", "click", "--name", "Create", "--exact"]
+            ]
+        },
+        {
+            "slug": "admin-mobile-nav",
+            "title": "Admin: mobile navigation open",
+            "area": "admin",
+            "php_path": "/admin",
+            "rust_path": "/admin",
+            "login": "admin",
+            "viewports": ["mobile"],
+            "steps": [
+                [
+                    "eval",
+                    "var b = [...document.querySelectorAll('button')].filter((e) => e.textContent.trim() === 'Expand sidebar' || e.getAttribute('aria-label') === 'Expand sidebar'); (b.find((e) => e.offsetParent) || b[0]).click()"
+                ]
+            ]
         }
     ]
 }

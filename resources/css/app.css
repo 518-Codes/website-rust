@@ -11,4 +11,76 @@
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+    --font-admin: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Filament's select: no native arrow, a gray chevron at the end instead. */
+select.admin-select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2371717a' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+    background-position: right 0.5rem center;
+    background-repeat: no-repeat;
+    background-size: 1.5em 1.5em;
+    padding-inline-end: 2.5rem;
+}
+
+/* The admin rich editor's content, styled as Filament's RichEditor shows it. */
+.prose-admin {
+    & > * + * {
+        margin-top: 0.75rem;
+    }
+    & h2 {
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+    & h3 {
+        font-size: 1.125rem;
+        font-weight: 600;
+    }
+    & a {
+        color: var(--color-amber-600);
+        text-decoration: underline;
+    }
+    & ul {
+        list-style: disc;
+        padding-inline-start: 1.5rem;
+    }
+    & ol {
+        list-style: decimal;
+        padding-inline-start: 1.5rem;
+    }
+    & blockquote {
+        border-inline-start: 4px solid var(--color-zinc-200);
+        padding-inline-start: 1rem;
+        font-style: italic;
+    }
+    & pre {
+        border-radius: 0.5rem;
+        background: var(--color-zinc-900);
+        color: var(--color-zinc-100);
+        padding: 0.75rem 1rem;
+        font-family: var(--font-mono);
+    }
+    & code {
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+    }
+    & table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    & th,
+    & td {
+        border: 1px solid var(--color-zinc-200);
+        padding: 0.375rem 0.5rem;
+        text-align: start;
+        vertical-align: top;
+    }
+    & th {
+        background: var(--color-zinc-50);
+        font-weight: 600;
+    }
+    & .selectedCell {
+        background: var(--color-amber-50);
+    }
 }

@@ -36,7 +36,21 @@ const MEMBER_PAGES: &[&str] = &[
 
 /// Every page of the admin panel. Add each admin page here as it's built, so the test proves an
 /// admin from the PHP database can open it and a member can't.
-const ADMIN_PAGES: &[&str] = &["/admin"];
+const ADMIN_PAGES: &[&str] = &[
+    "/admin",
+    "/admin/meetups",
+    "/admin/meetups/create",
+    "/admin/meetups/1/edit",
+    "/admin/rsvps",
+    "/admin/skills",
+    "/admin/skills/create",
+    "/admin/skills/1/edit",
+    "/admin/tags",
+    "/admin/tags/create",
+    "/admin/tags/1/edit",
+    "/admin/users",
+    "/admin/users/2/edit",
+];
 
 /// Rust migrations with no PHP counterpart. Each only creates `rust_*` tables.
 const ADDITIVE_MIGRATIONS: &[&str] = &[
@@ -217,7 +231,7 @@ async fn only_admins_open_the_admin_panel(app: Application) -> laravel::Result<(
     for page in ADMIN_PAGES {
         app.get(page).with_cookies_from(&admin).await.assert_ok();
         app.get(page).with_cookies_from(&member).await.assert_forbidden();
-        app.get(page).await.assert_redirect_to("/login");
+        app.get(page).await.assert_redirect_to("/admin/login");
     }
 
     Ok(())
