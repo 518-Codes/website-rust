@@ -1,24 +1,27 @@
-{#- The site-wide terminal in its first state, as the PHP app's Livewire Terminal component renders
-    it. It isn't interactive yet: the public-site work replaces this with the working terminal,
-    which logs in through POST /login (see src/http/handlers/session.rs). -#}
-<div class="term-shell">
-    <div class="term-titlebar" style="cursor: pointer;" title="click to minimize / restore">
+{#- The site-wide terminal, as the PHP app's Livewire Terminal component renders it. The page keeps
+    the lines and the prompt state; each line typed is posted to /terminal (see
+    src/http/handlers/terminal.rs), which answers with the lines to show and the next state. -#}
+<div class="term-shell" id="terminal" data-csrf="{{ csrf_token() }}">
+    <div class="term-titlebar" id="term-titlebar" style="cursor: pointer;" title="click to minimize / restore">
         <div class="term-dots">
             <span class="term-dot term-dot-red"></span>
             <span class="term-dot term-dot-yellow" title="minimize"></span>
             <span class="term-dot term-dot-green"></span>
         </div>
         <div class="term-title">518.codes — bash</div>
-        <div class="term-tag">interactive</div>
+        <div class="term-tag" id="term-tag">interactive</div>
     </div>
 
-    <div class="term-body">
-        <div class="term-line term-system">518.codes terminal v1.0.0 — type `help` to get started</div>
+    <div class="term-body" id="term-body">
+        <div id="term-history">
+            <div class="term-line term-system">518.codes terminal v1.0.0 — type `help` to get started</div>
+        </div>
 
-        <div class="term-input-row">
-            <span class="term-ps1">$</span>
+        <div class="term-input-row" id="term-row">
+            <span class="term-ps1" id="term-ps1">$</span>
             <input
                 class="term-input-field"
+                id="term-input"
                 type="text"
                 autocomplete="off"
                 autocorrect="off"
@@ -30,3 +33,150 @@
         </div>
     </div>
 </div>
+
+<style>
+    #term-history { display: flex; flex-direction: column; gap: 2px; }
+    .term-body.is-minimized { display: none; }
+    .term-line a { color: inherit; }
+</style>
+
+<script>
+(function () {
+    var shell = document.getElementById('terminal');
+    var body = document.getElementById('term-body');
+    var history = document.getElementById('term-history');
+    var input = document.getElementById('term-input');
+    var ps1 = document.getElementById('term-ps1');
+    var tag = document.getElementById('term-tag');
+    var row = document.getElementById('term-row');
+    var greeting = history.innerHTML;
+    var progress = {};
+    var busy = false;
+    var minimized = false;
+
+    var prompts = {
+        'rsvp-name': ['name', 'text'],
+        'register-name': ['name', 'text'],
+        'rsvp-email': ['email', 'email'],
+        'login-email': ['email', 'email'],
+        'register-email': ['email', 'email'],
+        'login-password': ['pass', 'password'],
+        'register-password': ['pass', 'password'],
+        'register-username': ['user', 'text']
+    };
+
+    function setPrompt() {
+        var prompt = prompts[progress.step] || ['$', 'text'];
+        ps1.textContent = prompt[0];
+        input.type = prompt[1];
+        input.placeholder = progress.step ? '' : 'type a command…';
+    }
+
+    function append(line) {
+        var div = document.createElement('div');
+        div.className = 'term-line';
+        var text = line.text;
+        switch (line.type) {
+            case 'input': div.classList.add('term-input'); break;
+            case 'system': div.classList.add('term-system'); break;
+            case 'error': div.classList.add('term-error'); text = '✗ ' + text; break;
+            case 'success': div.classList.add('term-success'); break;
+            case 'accent': div.classList.add('term-accent'); break;
+            case 'dim': div.classList.add('term-dim'); break;
+            case 'prompt': div.classList.add('term-prompt'); text = '› ' + text; break;
+            case 'link':
+                div.classList.add('term-success');
+                var a = document.createElement('a');
+                a.href = text; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit';
+                a.textContent = text;
+                div.appendChild(a);
+                history.appendChild(div);
+                return;
+        }
+        div.textContent = text;
+        history.appendChild(div);
+    }
+
+    function scroll() {
+        body.scrollTop = body.scrollHeight;
+    }
+
+    function redirect(url) {
+        var chars = ['▓', '▒', '░', '▒', '▓', '█'];
+        var i = 0;
+        var bar = document.createElement('div');
+        bar.className = 'term-line term-accent';
+        bar.style.letterSpacing = '2px';
+        history.appendChild(bar);
+        scroll();
+        var tick = setInterval(function () {
+            bar.textContent = chars.slice(0, (i % chars.length) + 1).join('') + ' loading...';
+            i++;
+        }, 180);
+        setTimeout(function () {
+            clearInterval(tick);
+            window.location.href = url;
+        }, 800);
+    }
+
+    function submit() {
+        var value = input.value.trim();
+        input.value = '';
+        if (value === '' || busy) return;
+
+        busy = true;
+        row.classList.add('term-loading');
+        fetch('/terminal', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': shell.dataset.csrf
+            },
+            body: JSON.stringify({ input: value, progress: progress })
+        })
+            .then(function (response) {
+                if (!response.ok) throw new Error(String(response.status));
+                return response.json();
+            })
+            .then(function (reply) {
+                if (reply.clear) history.innerHTML = greeting;
+                else reply.lines.forEach(append);
+                progress = reply.progress;
+                shell.dataset.csrf = reply.csrf;
+                setPrompt();
+                if (reply.redirect_to) redirect(reply.redirect_to);
+            })
+            .catch(function (error) {
+                append({ type: 'error', text: error.message === '419' ? 'Page expired. Reload and try again.' : 'Something went wrong. Try again.' });
+                progress = {};
+                setPrompt();
+            })
+            .finally(function () {
+                busy = false;
+                row.classList.remove('term-loading');
+                scroll();
+                input.focus();
+            });
+    }
+
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    });
+
+    document.getElementById('term-titlebar').addEventListener('click', function () {
+        minimized = !minimized;
+        body.classList.toggle('is-minimized', minimized);
+        tag.textContent = minimized ? 'minimized' : 'interactive';
+        if (!minimized) { scroll(); input.focus(); }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (minimized) return;
+        var name = e.target.tagName;
+        if (name === 'INPUT' || name === 'TEXTAREA' || name === 'SELECT') return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        input.focus();
+    });
+})();
+</script>

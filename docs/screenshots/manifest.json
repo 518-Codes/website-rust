@@ -136,7 +136,15 @@
             "title": "Members",
             "area": "public",
             "php_path": "/members",
-            "rust_path": null,
+            "rust_path": "/members",
+            "login": "guest"
+        },
+        {
+            "slug": "members-search",
+            "title": "Members, searched",
+            "area": "public",
+            "php_path": "/members?search=ada",
+            "rust_path": "/members?search=ada",
             "login": "guest"
         },
         {
@@ -144,7 +152,7 @@
             "title": "Member profile",
             "area": "public",
             "php_path": "/members/grace",
-            "rust_path": null,
+            "rust_path": "/members/grace",
             "login": "guest"
         },
         {
@@ -152,7 +160,7 @@
             "title": "Member profile, own",
             "area": "member",
             "php_path": "/members/grace",
-            "rust_path": null,
+            "rust_path": "/members/grace",
             "login": "member"
         },
         {
@@ -160,7 +168,7 @@
             "title": "Edit profile",
             "area": "member",
             "php_path": "/members/grace/edit",
-            "rust_path": null,
+            "rust_path": "/members/grace/edit",
             "login": "member"
         },
         {
@@ -204,12 +212,110 @@
             "login": "guest"
         },
         {
+            "slug": "login-failed",
+            "title": "Terminal: failed login",
+            "area": "auth",
+            "php_path": "/login",
+            "rust_path": "/login",
+            "login": "guest",
+            "steps": [
+                ["fill", ".term-input-field", "login"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "grace@518.codes"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "wrong-password"],
+                ["press", "Enter"],
+                ["wait", "1200"]
+            ]
+        },
+        {
+            "slug": "terminal-help",
+            "title": "Terminal: help and events",
+            "area": "terminal",
+            "php_path": "/code-of-conduct",
+            "rust_path": "/code-of-conduct",
+            "login": "guest",
+            "steps": [
+                ["fill", ".term-input-field", "help"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "events"],
+                ["press", "Enter"],
+                ["wait", "1200"]
+            ]
+        },
+        {
+            "slug": "terminal-rsvp",
+            "title": "Terminal: guest RSVP prompts",
+            "area": "terminal",
+            "php_path": "/code-of-conduct",
+            "rust_path": "/code-of-conduct",
+            "login": "guest",
+            "steps": [
+                ["fill", ".term-input-field", "rsvp wednesday-happy-hour"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "Zed"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "bad-email"],
+                ["press", "Enter"],
+                ["wait", "1200"]
+            ]
+        },
+        {
+            "slug": "terminal-member",
+            "title": "Terminal: whois and duplicate RSVP, signed in",
+            "area": "terminal",
+            "php_path": "/members/grace",
+            "rust_path": "/members/grace",
+            "login": "member",
+            "steps": [
+                ["fill", ".term-input-field", "whois"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "rsvp rust-build-night"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "directions rust-build-night"],
+                ["press", "Enter"],
+                ["wait", "1200"]
+            ]
+        },
+        {
             "slug": "register",
             "title": "Register",
             "area": "auth",
             "php_path": "/register",
-            "rust_path": null,
+            "rust_path": "/register",
             "login": "guest"
+        },
+        {
+            "slug": "register-errors",
+            "title": "Terminal: register validation errors",
+            "area": "auth",
+            "php_path": "/register",
+            "rust_path": "/register",
+            "login": "guest",
+            "steps": [
+                ["fill", ".term-input-field", "register"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "A"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "Ada Tang"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "ada-tang"],
+                ["press", "Enter"],
+                ["wait", "1200"],
+                ["fill", ".term-input-field", "not-an-email"],
+                ["press", "Enter"],
+                ["wait", "1200"]
+            ]
         },
         {
             "slug": "admin-login",
