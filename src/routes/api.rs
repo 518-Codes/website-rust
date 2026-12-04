@@ -1,5 +1,4 @@
 use laravel::auth::Authenticate;
-use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::guards::SanctumTokens;
@@ -12,24 +11,15 @@ use crate::http::handlers::api::v1::{event_rsvps, events, me, members, my_rsvps,
 /// quota.
 pub fn routes(route: &mut Router) {
     route.prefix("/v1").group(|route| {
-        route
-            .middleware(api_limit())
-            .middleware(Throttle::per_minute(1_000_000).bucket("api-auth"))
-            .group(|route| {
-                route.post("/register", registrations::store);
-                route.post("/login", tokens::store);
-            });
-
-        route.middleware(api_limit()).group(|route| {
-            route.get("/events", events::index);
-            route.get("/events/{slug}", events::show);
-            route.get("/members", members::index);
-            route.get("/members/{username}", members::show);
-        });
+        route.post("/register", registrations::store);
+        route.post("/login", tokens::store);
+        route.get("/events", events::index);
+        route.get("/events/{slug}", events::show);
+        route.get("/members", members::index);
+        route.get("/members/{username}", members::show);
 
         route
             .middleware(Authenticate::via::<SanctumTokens>())
-            .middleware(api_limit())
             .group(|route| {
                 route.post("/logout", tokens::destroy);
                 route.get("/me", me::show);
@@ -47,8 +37,4 @@ pub fn routes(route: &mut Router) {
             format!("The route {path} could not be found."),
         ))
     });
-}
-
-fn api_limit() -> Throttle {
-    Throttle::per_minute(1_000_000).bucket("api")
 }
