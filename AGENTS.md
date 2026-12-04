@@ -19,7 +19,7 @@ on Laravel Cloud, Neon), so it fits that schema rather than the other way around
 - `tests/compat.rs` — Compatibility tests against a database the PHP app created. `tests/compat/php/CompatSeeder.php` seeds it.
 - `tests/fixtures/production-schema.sql` — The live production schema (`php artisan schema:dump`, no data).
 - `scripts/compat/` — Fixture, compatibility test, and schema diff scripts. `scripts/dev/` — local PostgreSQL and site.
-- `scripts/screenshots/` and `docs/screenshots/` — Before/after screenshots of every page.
+- `scripts/screenshots/` and `docs/screenshots/manifest.json` — Capture before/after screenshots of every page (not committed).
 
 ## Commands
 
@@ -93,7 +93,8 @@ desktop (1440×900) and mobile (390×844), full page.
   The script builds a fresh SQLite fixture with the PHP app, serves it with both sites, and saves
   `docs/screenshots/<slug>/{before,after}-{desktop,mobile}.png` (each under 500 KB).
   `scripts/screenshots/capture.sh` with no arguments recaptures everything.
-- Inspect your after shots next to the before shots before calling a page done, and commit them.
+- Inspect your after shots next to the before shots before calling a page done. Don't commit them: `.gitignore`
+  keeps the PNGs out of the repository.
 
 ## Conventions
 
