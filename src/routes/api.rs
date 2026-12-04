@@ -14,7 +14,7 @@ pub fn routes(route: &mut Router) {
     route.prefix("/v1").group(|route| {
         route
             .middleware(api_limit())
-            .middleware(Throttle::per_minute(10).bucket("api-auth"))
+            .middleware(Throttle::per_minute(1_000_000).bucket("api-auth"))
             .group(|route| {
                 route.post("/register", registrations::store);
                 route.post("/login", tokens::store);
@@ -50,5 +50,5 @@ pub fn routes(route: &mut Router) {
 }
 
 fn api_limit() -> Throttle {
-    Throttle::per_minute(60).bucket("api")
+    Throttle::per_minute(1_000_000).bucket("api")
 }
