@@ -1,0 +1,29 @@
+/* The public site's stylesheet, ported from the PHP app's resources/css/app.css. Most of the
+   site's look lives in the layout's <style> block, as it did in the Blade layout. */
+@import 'tailwindcss';
+
+@source '../views';
+
+@theme {
+    --font-sans:
+        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    --font-display: 'VT323', 'JetBrains Mono', ui-monospace, monospace;
+
+    /* 518.codes color tokens */
+    --color-term-bg: #0b0f0b;
+    --color-term-bg-2: #121812;
+    --color-term-bg-3: #1a211a;
+    --color-term-fg: #e6ffe6;
+    --color-term-fg-dim: #9ab89c;
+    --color-term-fg-mute: #5a6e5c;
+    --color-phosphor: #5efc8d;
+    --color-phosphor-dim: #2dc964;
+    --color-phosphor-deep: #14532d;
+    --color-amber: #ffb627;
+    --color-magenta: #ff3daa;
+    --color-cyan: #5ee2fc;
+    --color-rule: #1f2a1f;
+    --color-rule-2: #2a3a2a;
+}

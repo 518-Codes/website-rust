@@ -1,0 +1,29 @@
+<footer class="footer">
+    <div class="footer-rule" aria-hidden="true">{{ footer_rule }}</div>
+    <div class="footer-grid">
+        <div>
+            <span style="font-weight: 800; font-size: 20px; letter-spacing: -0.02em;">
+                <span style="color: var(--accent); margin-right: 4px;">$</span>518<span style="color: var(--accent);">.</span>codes
+            </span>
+            <p class="footer-desc">Developers in New York's Capital Region. Happy hour on Wednesdays, build night once a month.</p>
+        </div>
+        <div>
+            <div class="footer-col-title">community</div>
+            <a href="/events" class="footer-link">› events</a>
+            <a href="{{ url("/host") }}" class="footer-link">› host an event</a>
+            <a href="{{ url("/code-of-conduct") }}" class="footer-link">› code of conduct</a>
+            <a href="/#about" class="footer-link">› about</a>
+            <a href="{{ discord_url }}" target="_blank" rel="noopener" class="footer-link">› discord</a>
+        </div>
+        <div>
+            <div class="footer-col-title">region</div>
+            <div style="color: var(--fg-dim); font-size: 13px; line-height: 1.8;">
+                {% for city in cities %}{{ city }}{% if not loop.last %}<br>{% endif %} {% endfor %}
+            </div>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        <div>© 518.codes · est. 2026 · made in upstate ny</div>
+        <div><span class="footer-status">● online</span></div>
+    </div>
+</footer>

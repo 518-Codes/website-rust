@@ -1,0 +1,16 @@
+{% extends "layouts.app" %}
+
+{% block title %}518.codes — developers in New York's Capital Region{% endblock %}
+
+{% block content %}
+{#- A placeholder: the public-site work ports welcome.blade.php here. -#}
+<div style="max-width: 1200px; margin: 0 auto; padding: 56px 32px 0;">
+    <div class="kicker">// 518.codes</div>
+    <h1 style="font-size: 56px; letter-spacing: -0.02em; margin: 12px 0 14px; line-height: 1; font-weight: 800;">Developers in the 518.</h1>
+    <p style="color: var(--fg-dim); font-size: 16px; line-height: 1.6; max-width: 56ch;">Happy hour on Wednesdays, build night once a month.</p>
+    <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-top: 32px;">
+        <a href="/events" class="btn btn-primary">see upcoming events →</a>
+        <a href="{{ discord_url }}" target="_blank" rel="noopener" class="btn btn-secondary">join the discord</a>
+    </div>
+</div>
+{% endblock %}
