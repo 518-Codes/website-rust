@@ -6,13 +6,14 @@ use laravel::prelude::*;
 use crate::http::handlers::admin::{dashboard, meetups, rsvps, session as admin_session, skills, tags, users};
 use crate::http::handlers::{
     api_docs, api_specification, code_of_conduct, event_accounts, event_calendars, event_rsvps, events, home, host,
-    map_events, member_tokens, members, region_map, registration, session, terminal,
+    map_events, member_tokens, members, region_map, registration, session, storage_files, terminal,
 };
 use crate::http::middleware::{HandleInertiaRequests, authenticate_admin, redirect_to_panel, require_admin};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::show);
     route.get("/code-of-conduct", code_of_conduct::show);
+    route.get("/storage/{*path}", storage_files::show);
 
     // The region map and its events, and the API docs, which the PHP app served as web routes.
     route.get("/map", region_map::show);
