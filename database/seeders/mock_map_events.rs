@@ -67,7 +67,7 @@ pub async fn mock_map_events() -> laravel::Result<()> {
 fn scatter(day: i64) -> (f64, f64) {
     let day = day as f64;
     let lat_fraction = (day * 0.618_033_988_749_894_9).fract();
-    let lng_fraction = (day * 0.318_309_886_183_790_7).fract();
+    let lng_fraction = (day * std::f64::consts::FRAC_1_PI).fract();
 
     (
         MIN_LAT + (MAX_LAT - MIN_LAT) * lat_fraction,
