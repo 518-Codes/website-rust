@@ -46,6 +46,11 @@ impl LocalDateTime {
             .to_zoned_datetime(zone())
             .expect("a wall-clock time in America/New_York is in range")
     }
+
+    /// Carbon's `toIso8601String`: New York time with its offset, such as `2026-12-04T18:30:00-05:00`.
+    pub fn iso8601(&self) -> String {
+        self.zoned().strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
+    }
 }
 
 impl From<Timestamp> for LocalDateTime {
@@ -107,6 +112,15 @@ mod tests {
         let instant: Timestamp = "2026-12-04T06:07:08.999Z".parse().unwrap();
 
         assert_eq!(LocalDateTime::from(instant).to_string(), "2026-12-04 01:07:08");
+    }
+
+    #[test]
+    fn it_formats_iso8601_with_the_new_york_offset() {
+        let winter = LocalDateTime("2026-12-04T18:30:00".parse().unwrap());
+        let summer = LocalDateTime("2026-07-04T08:05:09".parse().unwrap());
+
+        assert_eq!(winter.iso8601(), "2026-12-04T18:30:00-05:00");
+        assert_eq!(summer.iso8601(), "2026-07-04T08:05:09-04:00");
     }
 
     #[test]

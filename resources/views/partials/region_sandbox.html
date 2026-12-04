@@ -1,0 +1,65 @@
+{#- Region ASCII sandbox: 3D Capital Region rendered as phosphor ASCII. The PHP partial pushed its
+    styles to the layout's head and the layout loaded the script; an include can't fill a block, so
+    both come with the partial. -#}
+<div class="section-wrap" id="region">
+    <div class="section">
+        <div class="section-head">
+            <h2><span style="color: var(--accent);">›</span> the region</h2>
+            <div class="meta-label">drag to rotate · two fingers to pan</div>
+        </div>
+        <div
+            class="term-shell region-sandbox"
+            data-region-sandbox
+            data-assets="{{ url("/region-sandbox") }}"
+            data-events-endpoint="{{ url("/api/map-events") }}"
+            data-fallback="{{ url("/region-sandbox/fallback.jpg") }}"
+        >
+            <div class="term-titlebar">
+                <div class="term-dots">
+                    <span class="term-dot term-dot-red"></span>
+                    <span class="term-dot term-dot-yellow"></span>
+                    <span class="term-dot term-dot-green"></span>
+                </div>
+                <div class="term-title">capital-region.map</div>
+                <div class="term-tag">ascii · 3d</div>
+            </div>
+            <div class="region-stage">
+                <canvas class="region-canvas" aria-label="3D ASCII map of the Capital Region"></canvas>
+                <div class="region-labels" aria-hidden="true"></div>
+                <noscript><img src="{{ url("/region-sandbox/fallback.jpg") }}" alt="Map of the Capital Region" style="width:100%;display:block"></noscript>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .region-stage { position: relative; aspect-ratio: 4 / 3; background: var(--term-bg); overflow: hidden; }
+    .region-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .region-labels { position: absolute; inset: 0; pointer-events: none; }
+    .region-label {
+        position: absolute; transform: translate(-50%, -120%);
+        color: var(--phosphor); font-family: var(--font-mono); font-size: 16px;
+        font-weight: 700; letter-spacing: 0.06em; text-shadow: 0 0 6px rgba(94,252,141,0.6);
+        white-space: nowrap;
+    }
+    .region-label::after { content: '◆'; display: block; text-align: center; font-size: 11px; opacity: 0.8; }
+    .region-event-label {
+        position: absolute; transform: translate(-50%, -100%);
+        color: var(--amber); font-family: var(--font-mono); font-size: 14px;
+        font-weight: 800; letter-spacing: 0.04em; white-space: nowrap;
+        text-shadow: 0 0 8px rgba(255,182,39,0.7); cursor: pointer; pointer-events: auto;
+    }
+    .region-event-label .evt-when { display: block; font-size: 11px; font-weight: 600; opacity: 0.85; }
+    .region-event-label .evt-more { font-size: 11px; opacity: 0.8; }
+    .region-event-popover {
+        position: absolute; transform: translate(-50%, 0); display: none;
+        background: rgba(11,15,11,0.95); border: 1px solid var(--rule-2); padding: 6px 8px;
+        pointer-events: auto; z-index: 20; max-width: 240px;
+    }
+    .region-event-popover.open { display: block; }
+    .region-event-popover a { display: block; color: var(--phosphor); font-size: 12px; text-decoration: none; padding: 2px 0; }
+    .region-event-popover a:hover { text-decoration: underline; }
+    .region-sandbox[data-unsupported] .region-canvas { display: none; }
+    .region-sandbox[data-unsupported] .region-stage { background-image: var(--fallback-img); background-size: cover; filter: grayscale(1) brightness(0.7) sepia(1) hue-rotate(70deg) saturate(3); }
+</style>
+{{ vite("resources/js/region-sandbox/boot.js") }}

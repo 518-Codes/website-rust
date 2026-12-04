@@ -101,6 +101,9 @@ for (const shot of options.shots) {
                 mkdirSync(directory, { recursive: true });
                 try {
                     browser(session, 'set', 'viewport', String(width), String(height), '1');
+                    // The region map orbits and sparks on its own unless motion is reduced, which
+                    // leaves one still frame that both sites render the same.
+                    browser(session, 'set', 'media', ...(page.area === 'map' ? ['dark', 'reduced-motion'] : ['light']));
                     browser(session, 'open', `${site.base}${site.path(page)}`);
                     browser(session, 'wait', '--load', 'networkidle');
                     // Let typing effects, fonts, and map tiles settle.

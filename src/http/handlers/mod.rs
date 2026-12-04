@@ -1,4 +1,9 @@
 pub mod admin;
+pub mod api;
+pub mod api_docs;
+pub mod api_specification;
 pub mod code_of_conduct;
 pub mod home;
+pub mod map_events;
+pub mod region_map;
 pub mod session;

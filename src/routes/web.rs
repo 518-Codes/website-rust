@@ -3,12 +3,20 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::inertia;
 use laravel::prelude::*;
 
-use crate::http::handlers::{admin, code_of_conduct, home, session};
+use crate::http::handlers::{
+    admin, api_docs, api_specification, code_of_conduct, home, map_events, region_map, session,
+};
 use crate::http::middleware::{HandleInertiaRequests, require_admin};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::show);
     route.get("/code-of-conduct", code_of_conduct::show);
+
+    // The region map and its events, and the API docs, which the PHP app served as web routes.
+    route.get("/map", region_map::show);
+    route.get("/api/map-events", map_events::index);
+    route.get("/api/docs", api_docs::show);
+    route.get("/api/docs.json", api_specification::show);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", session::create);

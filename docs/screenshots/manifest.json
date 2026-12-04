@@ -113,7 +113,7 @@
             "title": "Region map",
             "area": "map",
             "php_path": "/map",
-            "rust_path": null,
+            "rust_path": "/map",
             "login": "guest"
         },
         {
@@ -121,7 +121,7 @@
             "title": "API docs",
             "area": "api",
             "php_path": "/api/docs",
-            "rust_path": null,
+            "rust_path": "/api/docs",
             "login": "guest"
         },
         {
