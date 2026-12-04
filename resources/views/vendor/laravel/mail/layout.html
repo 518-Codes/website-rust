@@ -1,0 +1,43 @@
+{#- The frame every email shares, ported from the PHP app's resources/views/vendor/mail/html/layout.blade.php and its default.css theme: a terminal-green card on near-black. -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{{ app_name }}</title>
+<style>
+body { margin: 0; padding: 0; background-color: #0B0F0B; -webkit-text-size-adjust: none; }
+@media only screen and (max-width: 600px) {
+.inner-body { width: 100% !important; }
+.footer { width: 100% !important; }
+}
+</style>
+{% block head %}{% endblock %}
+</head>
+<body style="margin: 0; padding: 0; line-height: 1.5; background-color: #0B0F0B; color: #E6FFE6; font-family: 'JetBrains Mono', 'Courier New', Courier, monospace;">
+<table class="wrapper" width="100%" cellpadding="0" cellspacing="0" role="presentation" bgcolor="#0B0F0B" style="margin: 0; padding: 0; width: 100%; background-color: #0B0F0B;">
+<tr>
+<td align="center">
+<table class="content" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin: 0; padding: 0; width: 100%;">
+{% block header %}{% endblock %}
+<tr>
+<td class="body" width="100%" cellpadding="0" cellspacing="0" style="margin: 0; padding: 0; width: 100%; background-color: #0B0F0B;">
+<table class="inner-body" align="center" width="570" cellpadding="0" cellspacing="0" role="presentation" bgcolor="#111711" style="width: 570px; margin: 0 auto; padding: 0; background-color: #111711; border: 3px solid #5EFC8D; border-radius: 0; box-shadow: 5px 5px 0 #5EFC8D;">
+<tr>
+<td class="content-cell" style="padding: 32px; max-width: 100vw; color: #E6FFE6; font-family: 'JetBrains Mono', 'Courier New', Courier, monospace;">
+{% block content %}{% endblock %}
+{% block subcopy %}{% endblock %}
+</td>
+</tr>
+</table>
+</td>
+</tr>
+{% block footer %}{% endblock %}
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>

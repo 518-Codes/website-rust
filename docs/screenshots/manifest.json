@@ -513,6 +513,46 @@
                     "var b = [...document.querySelectorAll('button')].filter((e) => e.textContent.trim() === 'Expand sidebar' || e.getAttribute('aria-label') === 'Expand sidebar'); (b.find((e) => e.offsetParent) || b[0]).click()"
                 ]
             ]
+        },
+        {
+            "slug": "email-rsvp-guest",
+            "title": "Email: RSVP confirmation, guest",
+            "area": "email",
+            "php_path": "/previews/email-rsvp-guest.html",
+            "rust_path": "/previews/email-rsvp-guest.html",
+            "login": "guest"
+        },
+        {
+            "slug": "email-rsvp-member",
+            "title": "Email: RSVP confirmation, member",
+            "area": "email",
+            "php_path": "/previews/email-rsvp-member.html",
+            "rust_path": "/previews/email-rsvp-member.html",
+            "login": "guest"
+        },
+        {
+            "slug": "email-announcement",
+            "title": "Email: meetup announcement",
+            "area": "email",
+            "php_path": "/previews/email-announcement.html",
+            "rust_path": "/previews/email-announcement.html",
+            "login": "guest"
+        },
+        {
+            "slug": "email-reminder-24h",
+            "title": "Email: reminder, 24 hours before",
+            "area": "email",
+            "php_path": "/previews/email-reminder-24h.html",
+            "rust_path": "/previews/email-reminder-24h.html",
+            "login": "guest"
+        },
+        {
+            "slug": "email-reminder-1h",
+            "title": "Email: reminder, 1 hour before",
+            "area": "email",
+            "php_path": "/previews/email-reminder-1h.html",
+            "rust_path": "/previews/email-reminder-1h.html",
+            "login": "guest"
         }
     ]
 }

@@ -1,7 +1,9 @@
 use laravel::auth::{Authenticatable, RememberToken, policy};
 use laravel::db;
 use laravel::hash::PasswordHash;
+use laravel::mail::Address;
 use laravel::model::{BelongsToMany, Faker, HasMany, IntoCreate, MorphMany, create, factory, model};
+use laravel::notification::ReceivesMail;
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -80,6 +82,12 @@ impl User {
         let second = self.name.split_once(' ').and_then(|(_, rest)| rest.chars().next());
 
         first.into_iter().chain(second).flat_map(char::to_uppercase).collect()
+    }
+}
+
+impl ReceivesMail for User {
+    fn mail_address(&self) -> Option<Address> {
+        Some(Address::new(&self.email).with_name(&self.name))
     }
 }
 

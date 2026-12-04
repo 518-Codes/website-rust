@@ -1,0 +1,14 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+{% import "mail.macros" as lines %}
+
+{% block content %}
+{{ lines.heading("A new meetup has been announced!") }}
+{% call lines.line() %}<strong>{{ event.title }}</strong>{% endcall %}
+{{ lines.details(event, expect=true) }}
+{{ mail.button("RSVP Now", event.url) }}
+{% call lines.line() %}Hope to see you there!{% endcall %}
+{{ lines.regards() }}
+{% endblock %}
+
+{% block subcopy %}{% call mail.subcopy() %}{{ lines.trouble("RSVP Now", event.url) }}{% endcall %}{% endblock %}

@@ -24,3 +24,6 @@
 /.amp/portals
 /.amp/in
 /dist
+
+# Email previews the screenshot script serves
+/public/previews

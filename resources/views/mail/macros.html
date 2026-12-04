@@ -1,0 +1,27 @@
+{#- The lines the three meetup emails share, from the PHP notifications' `line()` calls. Styles are inline, as the PHP theme's CSS inliner wrote them, because mail clients drop <style> blocks. -#}
+
+{% macro details(event, expect=false) -%}
+<p style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; margin: 0 0 15px; font-size: 15px; line-height: 1.6em; text-align: left; color: #E6FFE6;"><strong>When:</strong> {{ event.when }}</p>
+<p style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; margin: 0 0 15px; font-size: 15px; line-height: 1.6em; text-align: left; color: #E6FFE6;"><strong>Where:</strong> {{ event.location }}</p>
+{% if event.directions_url %}<p style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; margin: 0 0 15px; font-size: 15px; line-height: 1.6em; text-align: left; color: #E6FFE6;"><a href="{{ event.directions_url }}" style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; word-break: break-all; color: #5EFC8D;">Get directions</a></p>{% endif %}
+{% if expect and event.what_to_expect is not none %}<p style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; margin: 0 0 15px; font-size: 15px; line-height: 1.6em; text-align: left; color: #E6FFE6;"><strong>What to expect:</strong> {{ event.what_to_expect }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro heading(text) -%}
+<h1 style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; margin: 0 0 12px; color: #5EFC8D; font-size: 18px; font-weight: bold; text-align: left; text-transform: uppercase; letter-spacing: 0.05em;">{{ text }}</h1>
+{%- endmacro %}
+
+{% macro line() -%}
+<p style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; margin: 0 0 15px; font-size: 15px; line-height: 1.6em; text-align: left; color: #E6FFE6;">{{ caller() }}</p>
+{%- endmacro %}
+
+{% macro regards() -%}
+<p style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; margin: 0 0 15px; font-size: 15px; line-height: 1.6em; text-align: left; color: #E6FFE6;">Regards,<br>
+{{ app_name }}</p>
+{%- endmacro %}
+
+{# The note under every button, in case the button doesn't work. -#}
+{% macro trouble(label, url) -%}
+If you're having trouble clicking the "{{ label }}" button, copy and paste the URL below
+into your web browser: <a href="{{ url }}" style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; word-break: break-all; color: #5EFC8D;">{{ url }}</a>
+{%- endmacro %}

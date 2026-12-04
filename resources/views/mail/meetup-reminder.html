@@ -1,0 +1,13 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+{% import "mail.macros" as lines %}
+
+{% block content %}
+{{ lines.heading("Don't forget — you've got a meetup " ~ when ~ "!") }}
+{% call lines.line() %}<strong>{{ event.title }}</strong>{% endcall %}
+{{ lines.details(event) }}
+{{ mail.button("View Event", event.url) }}
+{{ lines.regards() }}
+{% endblock %}
+
+{% block subcopy %}{% call mail.subcopy() %}{{ lines.trouble("View Event", event.url) }}{% endcall %}{% endblock %}

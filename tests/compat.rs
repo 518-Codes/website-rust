@@ -6,14 +6,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use app::mail::{MeetupAnnouncementEmail, MeetupReminderEmail, RsvpConfirmationEmail};
 use app::models::{
     Experience, Image, LocalDateTime, Meetup, MeetupScheduleItem, MeetupStatus, NotificationPreferences,
     PersonalAccessToken, Project, Rsvp, Skill, Tag, User,
 };
 use laravel::db;
+use laravel::mail;
 use laravel::model::update;
 use laravel::numeric::Decimal;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -67,6 +70,13 @@ fn compat_app() -> Application {
 /// a request can't join a test's transaction, and the other tests count these tables.
 fn compat_write_app() -> Application {
     let url = std::env::var("COMPAT_WRITE_DATABASE_URL").unwrap_or_default();
+    app::testing::compat().with_env("DATABASE_URL", url).create()
+}
+
+/// An application on a third copy of the fixture, for the tests that send notifications. Their
+/// writes must commit, because model events and queued mail wait for the transaction.
+fn compat_notify_app() -> Application {
+    let url = std::env::var("COMPAT_NOTIFICATIONS_DATABASE_URL").unwrap_or_default();
     app::testing::compat().with_env("DATABASE_URL", url).create()
 }
 
@@ -968,6 +978,182 @@ async fn the_members_code_writes_what_php_reads(app: Application) -> laravel::Re
 
 /// The fixture's clock, as a wall-clock time and as the instant `date` computed for it in
 /// America/New_York, so a timezone mistake in the models can't cancel itself out.
+/// The reminder command reads the PHP app's RSVPs and `json` preferences, and writes the
+/// `reminder_*_sent_at` columns the way PHP does: New York wall-clock time, with no offset.
+#[laravel::test(app = compat_notify_app)]
+async fn reminders_follow_the_php_preferences_and_stamp_php_timestamps(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let happy_hour = Meetup::first_where(Meetup::slug.eq("wednesday-happy-hour"))
+        .await?
+        .unwrap();
+    let mail = mail::fake();
+    let stamped = async || {
+        db::query!(
+            "SELECT u.email, CAST(r.reminder_24h_sent_at AS TEXT) AS at_24h, CAST(r.reminder_1h_sent_at AS TEXT) AS at_1h,
+                CAST(r.updated_at AS TEXT) AS updated_at
+            FROM rsvps r JOIN meetups m ON m.id = r.meetup_id JOIN users u ON u.id = r.user_id
+            WHERE m.slug = 'wednesday-happy-hour' ORDER BY u.email"
+        )
+        .select()
+        .await
+    };
+    let recipients = |timing: &str| -> BTreeSet<String> {
+        mail.queued::<MeetupReminderEmail>()
+            .iter()
+            .filter(|sent| sent.mailable().timing == timing)
+            .flat_map(|sent| {
+                ["grace", "linus", "dennis", "barbara", "ada", "margaret"]
+                    .map(|name| format!("{name}@518.codes"))
+                    .into_iter()
+                    .filter(|email| sent.has_to(email))
+            })
+            .collect()
+    };
+    let emails =
+        |names: &[&str]| -> BTreeSet<String> { names.iter().map(|name| format!("{name}@518.codes")).collect() };
+
+    // A day before: grace asked for 24h only, linus turned reminders off, dennis never saved any
+    // (PHP's defaults apply, NULL in the table), barbara wants both. Guests aren't reminded.
+    let a_day_before = happy_hour.starts_at.zoned().checked_sub(24.hours())?;
+    app.travel_to(a_day_before.timestamp());
+    app.command("notifications:send-reminders --timing=24h")
+        .await
+        .assert_successful();
+    assert_eq!(recipients("24h"), emails(&["grace", "dennis", "barbara"]));
+    mail.assert_queued_where::<MeetupReminderEmail>(|sent| {
+        sent.subject() == "Reminder: Wednesday Happy Hour is tomorrow"
+    });
+
+    app.command("notifications:send-reminders --timing=24h")
+        .await
+        .assert_successful();
+    assert_eq!(
+        mail.queued::<MeetupReminderEmail>().len(),
+        3,
+        "a second run reminds nobody twice"
+    );
+
+    // An hour before: grace left 1h out.
+    let an_hour_before = happy_hour.starts_at.zoned().checked_sub(1.hours())?;
+    app.travel_to(an_hour_before.timestamp());
+    app.command("notifications:send-reminders --timing=1h")
+        .await
+        .assert_successful();
+    assert_eq!(recipients("1h"), emails(&["dennis", "barbara"]));
+
+    let rows = stamped().await?;
+    let sent_at: BTreeMap<String, (Option<String>, Option<String>, String)> = rows
+        .iter()
+        .map(|row| {
+            let email = row.try_get::<String>("email")?;
+            let times = (
+                row.try_get("at_24h")?,
+                row.try_get("at_1h")?,
+                row.try_get("updated_at")?,
+            );
+            Ok((email, times))
+        })
+        .collect::<laravel::Result<_>>()?;
+    let day_before = a_day_before.strftime("%Y-%m-%d %H:%M:%S").to_string();
+    let hour_before = an_hour_before.strftime("%Y-%m-%d %H:%M:%S").to_string();
+    assert_eq!(day_before, "2026-12-05 18:30:00", "the wall-clock time PHP writes");
+    let sent = |name: &str| sent_at[&format!("{name}@518.codes")].clone();
+    assert_eq!(sent("grace"), (Some(day_before.clone()), None, day_before.clone()));
+    assert_eq!(
+        sent("barbara"),
+        (Some(day_before.clone()), Some(hour_before.clone()), hour_before.clone())
+    );
+    assert_eq!(
+        sent("dennis"),
+        (Some(day_before.clone()), Some(hour_before.clone()), hour_before)
+    );
+    let linus = sent("linus");
+    assert_eq!((linus.0, linus.1), (None, None), "reminders are off for linus");
+
+    Ok(())
+}
+
+/// Publishing a draft the PHP app wrote announces it to the members whose stored preferences, or
+/// PHP's defaults for a member who never saved any, say yes.
+#[laravel::test(app = compat_notify_app)]
+async fn publishing_a_php_draft_announces_by_the_php_preferences(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let (_, instant) = fixture_clock()?;
+    app.travel_to(instant);
+    let mut draft = Meetup::first_where(Meetup::slug.eq("draft-spring-workshop-series"))
+        .await?
+        .unwrap();
+    assert_eq!(draft.status, MeetupStatus::Draft);
+    let mail = mail::fake();
+
+    update!(draft {
+        status: MeetupStatus::Published
+    })
+    .await?;
+
+    // Everyone but linus, who turned announcements off. dennis and una have no stored preferences.
+    let announced: Vec<_> = mail.queued::<MeetupAnnouncementEmail>();
+    assert_eq!(announced.len(), 6);
+    for email in [
+        "admin@518.codes",
+        "grace@518.codes",
+        "margaret@518.codes",
+        "dennis@518.codes",
+        "barbara@518.codes",
+        "unverified@518.codes",
+    ] {
+        assert!(
+            announced.iter().any(|sent| sent.has_to(email)),
+            "{email} wasn't announced to"
+        );
+    }
+    assert!(!announced.iter().any(|sent| sent.has_to("linus@518.codes")));
+    assert_eq!(announced[0].subject(), "New meetup: Draft: Spring Workshop Series");
+
+    Ok(())
+}
+
+/// An RSVP's confirmation follows the member's stored `rsvp_confirmation`, and always goes to a
+/// guest.
+#[laravel::test(app = compat_notify_app)]
+async fn rsvp_confirmations_follow_the_php_preferences(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let (_, instant) = fixture_clock()?;
+    app.travel_to(instant);
+    let mail = mail::fake();
+    let page = "/events/capital-region-hack-day";
+
+    // grace turned confirmations off, dennis never saved preferences (the default is on).
+    for email in [MEMBER.0, "dennis@518.codes"] {
+        let member = user(email).await?;
+        app.post(format!("{page}/rsvp"))
+            .acting_as(&member)
+            .await
+            .assert_redirect_to(page);
+    }
+    app.post(format!("{page}/rsvp"))
+        .form([("name", "Katherine Johnson"), ("email", "katherine@example.com")])
+        .await
+        .assert_redirect_to(page);
+
+    let confirmed = mail.queued::<RsvpConfirmationEmail>();
+    assert_eq!(confirmed.len(), 2, "grace opted out");
+    assert!(
+        confirmed
+            .iter()
+            .any(|sent| sent.has_to("dennis@518.codes") && sent.mailable().name == "Dennis Ortiz")
+    );
+    assert!(confirmed.iter().any(|sent| sent.has_to("katherine@example.com")));
+
+    Ok(())
+}
+
 fn fixture_clock() -> laravel::Result<(LocalDateTime, laravel::time::Timestamp)> {
     let now = std::env::var("COMPAT_FIXTURE_NOW").expect("scripts/compat/test.sh sets COMPAT_FIXTURE_NOW");
     let epoch: i64 = std::env::var("COMPAT_FIXTURE_EPOCH")

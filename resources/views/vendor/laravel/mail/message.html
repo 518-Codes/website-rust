@@ -1,0 +1,7 @@
+{#- Ported from the PHP app's vendor/mail/html/message.blade.php: the header, body, subcopy, and footer of every email. -#}
+{% extends "laravel::mail.layout" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block header %}{{ mail.header(app_name, app_url, logo=mail_logo) }}{% endblock %}
+
+{% block footer %}{% call mail.footer() %}&copy; {{ year() }} {{ app_name }}. All rights reserved.{% endcall %}{% endblock %}

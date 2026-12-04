@@ -31,6 +31,23 @@ rust_database="$work/rust.sqlite"
 cp "$work/fixture.sqlite" "$php_database"
 cp "$work/fixture.sqlite" "$rust_database"
 
+# The email pages: each app renders its notification emails from its own copy of the fixture into
+# public/previews, which its site then serves as static files (php scripts/screenshots/emails.php
+# on the PHP side, tests/email_previews.rs on the Rust side). The links in them point at that site.
+echo "==> Rendering the emails"
+fixture_epoch="$(TZ=America/New_York date -d "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["fixture_now"])' "$work/fixture.json")" +%s)"
+fixture_now="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["fixture_now"])' "$work/fixture.json")"
+rm -rf "$php_dir/public/previews" "$repo/public/previews"
+cp "$work/fixture.sqlite" "$work/php-emails.sqlite"
+cp "$work/fixture.sqlite" "$work/rust-emails.sqlite"
+php_env sqlite "$work/php-emails.sqlite" env APP_NAME="518 Codes" APP_URL="http://127.0.0.1:$php_port" \
+    FIXTURE_NOW="$fixture_now" PHP_APP_DIR="$php_dir" php "$repo/scripts/screenshots/emails.php" "$php_dir/public/previews" > "$work/emails-php.log" 2>&1 \
+    || { cat "$work/emails-php.log" >&2; exit 1; }
+(cd "$repo" && APP_NAME="518 Codes" APP_URL="http://127.0.0.1:$rust_port" COMPAT_DATABASE_URL="sqlite://$work/rust-emails.sqlite" \
+    COMPAT_EMAIL_DIR="$repo/public/previews" COMPAT_FIXTURE_EPOCH="$fixture_epoch" COMPAT_FIXTURE_NOW="$fixture_now" \
+    cargo test --quiet --test email_previews > "$work/emails-rust.log" 2>&1) \
+    || { cat "$work/emails-rust.log" >&2; exit 1; }
+
 [ -f "$php_dir/public/build/manifest.json" ] || (cd "$php_dir" && npm ci --silent && npm run build --silent)
 
 pids=()
