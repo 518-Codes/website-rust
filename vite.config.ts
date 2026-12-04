@@ -14,15 +14,8 @@ export default defineConfig({
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        // public/region-sandbox holds generated map data; the map page template and Scramble's
-        // OpenAPI export are copied as is.
-        ignorePatterns: [
-            '**/*.md',
-            'resources/views/**',
-            'public/**',
-            'scripts/region-sandbox/index.template.html',
-            'resources/api/openapi.json',
-        ],
+        // public/region-sandbox holds generated map data, and Scramble's OpenAPI export is copied as is.
+        ignorePatterns: ['**/*.md', 'resources/views/**', 'public/**', 'resources/api/openapi.json'],
     },
     plugins: lazyPlugins(() => [
         laravel({

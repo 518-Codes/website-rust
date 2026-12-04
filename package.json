@@ -14,8 +14,7 @@
         "check:fix": "vp check --fix",
         "test:js": "bun test resources/js/region-sandbox scripts/region-sandbox",
         "build:sandbox": "bun run scripts/region-sandbox/build-data.ts",
-        "build:corridor": "bun run scripts/region-sandbox/build-corridor.ts",
-        "build:page": "bun run scripts/region-sandbox/build-page.ts"
+        "build:corridor": "bun run scripts/region-sandbox/build-corridor.ts"
     },
     "dependencies": {
         "@heroicons/react": "^2.2.0",
