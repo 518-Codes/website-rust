@@ -1,0 +1,85 @@
+{% extends "layouts.app" %}
+
+{% block styles %}
+        .gallery-page { max-width: 1200px; margin: 0 auto; padding: 56px 32px 0; }
+        .gallery-head { margin-bottom: 32px; border-bottom: 2px solid var(--fg); padding-bottom: 24px; }
+        .gallery-head h1 { font-size: 56px; letter-spacing: -0.02em; margin: 0; line-height: 1; font-weight: 800; }
+        .gallery-head h1 .pr { color: var(--accent); }
+        .gallery-head .sub { color: var(--fg-dim); margin-top: 12px; max-width: 56ch; font-size: 15px; }
+        .gallery-section { margin-top: 40px; }
+        .gallery-section h2 { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-mute); margin: 0 0 16px; font-weight: 700; }
+        .gallery-section h2 .pr { color: var(--accent); }
+        .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; }
+        .album-card { display: block; border: 2px solid var(--fg); box-shadow: var(--shadow-2); background: var(--surface); color: var(--fg); text-decoration: none; }
+        .album-card:hover { background: var(--surface); box-shadow: var(--shadow-phosphor); border-color: var(--accent); }
+        .album-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+        .album-cover { aspect-ratio: 4 / 3; overflow: hidden; background: var(--surface-2); border-bottom: 2px solid var(--fg); }
+        .album-card:hover .album-cover { border-bottom-color: var(--accent); }
+        .album-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .album-body { padding: 14px 16px 16px; }
+        .album-title { font-size: 18px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 6px; }
+        .album-card:hover .album-title { color: var(--accent); }
+        .album-meta { font-size: 12px; color: var(--fg-mute); line-height: 1.5; }
+        .album-meta .count { color: var(--accent); }
+        .gallery-empty { border: 2px dashed var(--rule-2); padding: 40px; text-align: center; color: var(--fg-dim); }
+        .gallery-pager { display: flex; justify-content: space-between; margin-top: 28px; }
+        @media (max-width: 640px) {
+            .gallery-page { padding: 32px 20px 0; }
+            .gallery-head h1 { font-size: 40px; }
+            .album-grid { grid-template-columns: 1fr; gap: 20px; }
+        }
+{% endblock %}
+
+{% block content %}
+<div class="gallery-page">
+    <div class="gallery-head">
+        <h1><span class="pr">$</span> gallery</h1>
+        <p class="sub">Happy hours, build nights, and everything in between, from around the 518.</p>
+    </div>
+
+    {% if is_empty %}
+        <div class="gallery-empty">No photos yet. Check back after the next meetup.</div>
+    {% endif %}
+
+    {% if albums %}
+        <section class="gallery-section">
+            <h2><span class="pr">//</span> albums</h2>
+            <div class="album-grid">
+                {% for album in albums %}
+                    <a href="/gallery/{{ album.slug }}" class="album-card">
+                        <div class="album-cover">
+                            {% if album.cover_url %}<img src="{{ album.cover_url }}" alt="{{ album.cover_alt }}" loading="lazy" decoding="async">{% endif %}
+                        </div>
+                        <div class="album-body">
+                            <h3 class="album-title">{{ album.title }}</h3>
+                            <div class="album-meta">
+                                <span class="count">{{ album.photo_count }} photo{% if album.photo_count != 1 %}s{% endif %}</span><br>
+                                {{ album.meta }}
+                            </div>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+            {% if newer_albums_url or older_albums_url %}
+                <nav class="gallery-pager" aria-label="Albums pages">
+                    {% if newer_albums_url %}<a href="{{ newer_albums_url }}" class="btn btn-ghost">← newer albums</a>{% else %}<span></span>{% endif %}
+                    {% if older_albums_url %}<a href="{{ older_albums_url }}" class="btn btn-ghost">older albums →</a>{% endif %}
+                </nav>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    {% if photos %}
+        <section class="gallery-section">
+            <h2><span class="pr">//</span> {% if albums %}more photos{% else %}photos{% endif %}</h2>
+            {% include "partials.photo_grid" %}
+            {% if newer_photos_url or older_photos_url %}
+                <nav class="gallery-pager" aria-label="Photos pages">
+                    {% if newer_photos_url %}<a href="{{ newer_photos_url }}" class="btn btn-ghost">← previous</a>{% else %}<span></span>{% endif %}
+                    {% if older_photos_url %}<a href="{{ older_photos_url }}" class="btn btn-ghost">more →</a>{% endif %}
+                </nav>
+            {% endif %}
+        </section>
+    {% endif %}
+</div>
+{% endblock %}

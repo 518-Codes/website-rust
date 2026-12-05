@@ -1,0 +1,175 @@
+{#- A grid of `photos` (thumbnails that load lazily) and the lightbox that opens them. Without JavaScript
+    a tile is a link to the full photo. -#}
+<style>
+    .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+    .photo-tile {
+        display: block; position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--surface-2);
+        border: 2px solid var(--fg); box-shadow: var(--shadow-1); text-decoration: none; cursor: zoom-in;
+    }
+    .photo-tile:hover { background: var(--surface-2); box-shadow: var(--shadow-phosphor); border-color: var(--accent); }
+    .photo-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .photo-tile .photo-caption {
+        position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 10px; font-size: 12px; line-height: 1.4;
+        color: var(--fg); background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+        opacity: 0; transition: opacity 0.15s;
+    }
+    .photo-tile:hover .photo-caption, .photo-tile:focus-visible .photo-caption { opacity: 1; }
+    @media (hover: none) { .photo-tile .photo-caption { opacity: 1; } }
+    @media (max-width: 640px) { .photo-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } }
+
+    .lightbox {
+        position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center;
+        background: rgba(0, 0, 0, 0.985); touch-action: pan-y;
+    }
+    .lightbox[hidden] { display: none; }
+    .lb-figure { margin: 0; max-width: min(1200px, 100vw - 120px); max-height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 56px 0 24px; }
+    .lb-figure img { max-width: 100%; max-height: calc(100vh - 190px); object-fit: contain; border: 2px solid var(--fg); background: var(--surface-2); transition: opacity 0.15s; }
+    .lb-figure img.is-loading { opacity: 0.35; }
+    .lb-caption { max-width: 70ch; text-align: center; font-size: 13px; line-height: 1.5; color: var(--fg-dim); min-height: 1.5em; }
+    .lb-caption .lb-text { color: var(--fg); display: block; }
+    .lb-caption a { color: var(--accent); }
+    .lb-button {
+        position: absolute; background: var(--bg); color: var(--fg); border: 2px solid var(--fg); width: 44px; height: 44px;
+        font: inherit; font-size: 20px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .lb-button:hover, .lb-button:focus-visible { background: var(--accent); color: var(--bg); border-color: var(--accent); outline: none; }
+    .lb-close { top: 12px; right: 12px; }
+    .lb-prev { left: 12px; top: 50%; transform: translateY(-50%); }
+    .lb-next { right: 12px; top: 50%; transform: translateY(-50%); }
+    .lb-count { position: absolute; top: 24px; left: 20px; font-size: 12px; letter-spacing: 0.12em; color: var(--fg-mute); }
+    @media (max-width: 640px) {
+        .lb-figure { max-width: 100vw; padding: 64px 0 16px; }
+        .lb-figure img { border-left: 0; border-right: 0; }
+        .lb-caption { padding: 0 16px; }
+        .lb-prev, .lb-next { top: auto; bottom: 12px; transform: none; }
+        .lb-prev { left: 12px; }
+        .lb-next { right: 12px; }
+    }
+</style>
+
+<div class="photo-grid">
+    {% for photo in photos %}
+        <a href="{{ photo.url }}" class="photo-tile" data-lightbox
+           data-alt="{{ photo.alt }}"
+           data-caption="{{ photo.caption or '' }}"
+           data-taken="{{ photo.taken or '' }}"
+           data-meetup-title="{{ photo.meetup.title if photo.meetup else '' }}"
+           data-meetup-url="{{ photo.meetup.url if photo.meetup else '' }}">
+            <img src="{{ photo.thumbnail_url }}" alt="{{ photo.alt }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy" decoding="async">
+            {% if photo.caption %}<span class="photo-caption">{{ photo.caption }}</span>{% endif %}
+        </a>
+    {% endfor %}
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden>
+    <span class="lb-count" id="lb-count" aria-live="polite"></span>
+    <button type="button" class="lb-button lb-close" id="lb-close" aria-label="Close">✕</button>
+    <button type="button" class="lb-button lb-prev" id="lb-prev" aria-label="Previous photo">‹</button>
+    <figure class="lb-figure">
+        <img id="lb-image" alt="">
+        <figcaption class="lb-caption" id="lb-caption"></figcaption>
+    </figure>
+    <button type="button" class="lb-button lb-next" id="lb-next" aria-label="Next photo">›</button>
+</div>
+
+<script>
+    (function () {
+        var tiles = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]'));
+        if (!tiles.length) { return; }
+        var box = document.getElementById('lightbox');
+        var image = document.getElementById('lb-image');
+        var caption = document.getElementById('lb-caption');
+        var count = document.getElementById('lb-count');
+        var controls = [document.getElementById('lb-close'), document.getElementById('lb-prev'), document.getElementById('lb-next')];
+        var current = 0;
+        var opener = null;
+
+        function show(index) {
+            current = (index + tiles.length) % tiles.length;
+            var tile = tiles[current];
+            image.className = 'is-loading';
+            image.onload = function () { image.className = ''; };
+            image.src = tile.href;
+            image.alt = tile.dataset.alt;
+            count.textContent = (current + 1) + ' / ' + tiles.length;
+
+            caption.textContent = '';
+            if (tile.dataset.caption) {
+                var text = document.createElement('span');
+                text.className = 'lb-text';
+                text.textContent = tile.dataset.caption;
+                caption.appendChild(text);
+            }
+            var details = document.createElement('span');
+            if (tile.dataset.meetupUrl) {
+                var link = document.createElement('a');
+                link.href = tile.dataset.meetupUrl;
+                link.textContent = tile.dataset.meetupTitle;
+                details.appendChild(link);
+            }
+            if (tile.dataset.meetupUrl && tile.dataset.taken) { details.appendChild(document.createTextNode(' · ')); }
+            if (tile.dataset.taken) { details.appendChild(document.createTextNode(tile.dataset.taken)); }
+            caption.appendChild(details);
+
+            [current - 1, current + 1].forEach(function (neighbor) {
+                new Image().src = tiles[(neighbor + tiles.length) % tiles.length].href;
+            });
+        }
+
+        function open(index) {
+            opener = document.activeElement;
+            show(index);
+            box.hidden = false;
+            document.body.style.overflow = 'hidden';
+            controls[0].focus();
+        }
+
+        function close() {
+            box.hidden = true;
+            document.body.style.overflow = '';
+            image.removeAttribute('src');
+            if (opener) { opener.focus(); }
+        }
+
+        tiles.forEach(function (tile, index) {
+            tile.addEventListener('click', function (event) {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) { return; }
+                event.preventDefault();
+                open(index);
+            });
+        });
+        controls[0].addEventListener('click', close);
+        controls[1].addEventListener('click', function () { show(current - 1); });
+        controls[2].addEventListener('click', function () { show(current + 1); });
+        box.addEventListener('click', function (event) {
+            if (event.target === box || event.target.tagName === 'FIGURE') { close(); }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (box.hidden) { return; }
+            if (event.key === 'Escape') { close(); }
+            else if (event.key === 'ArrowLeft') { show(current - 1); }
+            else if (event.key === 'ArrowRight') { show(current + 1); }
+            else if (event.key === 'Tab') {
+                var links = controls.concat(Array.prototype.slice.call(caption.querySelectorAll('a')));
+                var index = links.indexOf(document.activeElement);
+                var next = (index + (event.shiftKey ? -1 : 1) + links.length) % links.length;
+                event.preventDefault();
+                links[next].focus();
+            }
+        });
+
+        var start = null;
+        box.addEventListener('touchstart', function (event) {
+            start = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+        }, { passive: true });
+        box.addEventListener('touchend', function (event) {
+            if (!start) { return; }
+            var dx = event.changedTouches[0].clientX - start.x;
+            var dy = event.changedTouches[0].clientY - start.y;
+            start = null;
+            if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { show(current + (dx < 0 ? 1 : -1)); }
+        }, { passive: true });
+    })();
+</script>

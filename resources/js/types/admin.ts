@@ -21,6 +21,10 @@ export type MeetupStatus = 'draft' | 'published' | 'cancelled';
 
 export type TagOption = { id: number; name: string };
 
+export type AlbumOption = { id: number; title: string };
+
+export type MeetupOption = { id: number; title: string; date: string };
+
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {

@@ -8,6 +8,7 @@ pub mod event_accounts;
 pub mod event_calendars;
 pub mod event_rsvps;
 pub mod events;
+pub mod gallery;
 pub mod home;
 pub mod host;
 pub mod map_events;

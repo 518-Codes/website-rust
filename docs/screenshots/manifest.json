@@ -695,6 +695,116 @@
             "rust_path": "/admin/comments",
             "login": "admin",
             "setup": "posts"
+        },
+        {
+            "slug": "gallery",
+            "title": "Gallery: albums and more photos",
+            "area": "public",
+            "php_path": null,
+            "rust_path": "/gallery",
+            "login": "guest",
+            "setup": "gallery"
+        },
+        {
+            "slug": "gallery-album",
+            "title": "Gallery: one album",
+            "area": "public",
+            "php_path": null,
+            "rust_path": "/gallery/postgres-deep-dive",
+            "login": "guest",
+            "setup": "gallery"
+        },
+        {
+            "slug": "gallery-lightbox",
+            "title": "Gallery: lightbox open",
+            "area": "public",
+            "php_path": null,
+            "rust_path": "/gallery/postgres-deep-dive",
+            "login": "guest",
+            "setup": "gallery",
+            "steps": [
+                ["eval", "document.querySelector('.photo-tile').click()"],
+                [
+                    "eval",
+                    "document.documentElement.style.cssText = 'height: 100vh; overflow: hidden'; document.body.style.cssText = 'height: 100vh; overflow: hidden'"
+                ]
+            ]
+        },
+        {
+            "slug": "gallery-empty",
+            "title": "Gallery: empty state",
+            "area": "public",
+            "php_path": null,
+            "rust_path": "/gallery",
+            "login": "guest",
+            "setup": ["DELETE FROM rust_gallery_photos", "DELETE FROM rust_gallery_albums"]
+        },
+        {
+            "slug": "admin-photos",
+            "title": "Admin: photos",
+            "area": "admin",
+            "php_path": null,
+            "rust_path": "/admin/photos",
+            "login": "admin",
+            "setup": "gallery"
+        },
+        {
+            "slug": "admin-photos-create",
+            "title": "Admin: upload photos",
+            "area": "admin",
+            "php_path": null,
+            "rust_path": "/admin/photos/create",
+            "login": "admin",
+            "setup": "gallery"
+        },
+        {
+            "slug": "admin-photos-create-files",
+            "title": "Admin: upload photos, files picked",
+            "area": "admin",
+            "php_path": null,
+            "rust_path": "/admin/photos/create",
+            "login": "admin",
+            "setup": "gallery",
+            "steps": [
+                [
+                    "upload",
+                    "input[type=file]",
+                    "{repo}/scripts/screenshots/gallery/happy-hour.jpg",
+                    "{repo}/scripts/screenshots/gallery/rooftop.jpg",
+                    "{repo}/scripts/screenshots/gallery/stickers.jpg"
+                ],
+                [
+                    "eval",
+                    "document.querySelectorAll('input:not([type])').forEach((input, index) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, ['Developers chatting over beers at the brewery', '', 'Sunset over the Albany skyline from the rooftop', '', 'A laptop covered in developer stickers', ''][index] ?? ''); input.dispatchEvent(new Event('input', { bubbles: true })); })"
+                ]
+            ]
+        },
+        {
+            "slug": "admin-photos-edit",
+            "title": "Admin: edit photo",
+            "area": "admin",
+            "php_path": null,
+            "rust_path": "/admin/photos/2/edit",
+            "login": "admin",
+            "setup": "gallery"
+        },
+        {
+            "slug": "admin-albums",
+            "title": "Admin: albums",
+            "area": "admin",
+            "php_path": null,
+            "rust_path": "/admin/albums",
+            "login": "admin",
+            "setup": "gallery"
+        },
+        {
+            "slug": "admin-albums-edit",
+            "title": "Admin: edit album",
+            "area": "admin",
+            "php_path": null,
+            "rust_path": "/admin/albums/1/edit",
+            "login": "admin",
+            "setup": "gallery"
         }
     ],
     "fixtures": {
@@ -740,6 +850,27 @@
             "INSERT OR IGNORE INTO rust_reports (id, reporter_id, reportable_type, reportable_id, reason, details, resolved_at, resolved_by, resolution, created_at, updated_at) VALUES (3, 4, 'post', 5, 'off_topic', NULL, NULL, NULL, NULL, '2026-12-04 16:10:00', '2026-12-04 16:10:00')",
             "INSERT OR IGNORE INTO rust_reports (id, reporter_id, reportable_type, reportable_id, reason, details, resolved_at, resolved_by, resolution, created_at, updated_at) VALUES (4, 3, 'comment', 6, 'spam', 'Same link they post everywhere.', '2026-12-04 09:00:00', 1, 'hidden', '2026-12-03 17:00:00', '2026-12-03 17:00:00')",
             "INSERT OR IGNORE INTO rust_reports (id, reporter_id, reportable_type, reportable_id, reason, details, resolved_at, resolved_by, resolution, created_at, updated_at) VALUES (5, 6, 'post', 3, 'other', 'Is this allowed? It''s about work.', '2026-12-02 10:00:00', 1, 'dismissed', '2026-11-29 09:00:00', '2026-11-29 09:00:00')"
+        ],
+        "gallery": [
+            "INSERT OR IGNORE INTO rust_gallery_albums (id, title, slug, description, meetup_id, cover_photo_id, sort_order, published, created_at, updated_at) VALUES (1, 'Postgres Deep Dive', 'postgres-deep-dive', 'Slides, whiteboards, and far too much pizza from November''s deep dive into query plans, replication, and the odd outage story.', 9, 2, 1, 1, '2026-11-25 09:00:00', '2026-11-25 09:00:00')",
+            "INSERT OR IGNORE INTO rust_gallery_albums (id, title, slug, description, meetup_id, cover_photo_id, sort_order, published, created_at, updated_at) VALUES (2, 'Autumn Happy Hour', 'autumn-happy-hour', 'Beers, laptops, and a rooftop sunset over the Hudson.', 8, NULL, 2, 1, '2026-12-02 09:00:00', '2026-12-02 09:00:00')",
+            "INSERT OR IGNORE INTO rust_gallery_albums (id, title, slug, description, meetup_id, cover_photo_id, sort_order, published, created_at, updated_at) VALUES (3, 'Hacktoberfest Kickoff', 'hacktoberfest-kickoff', NULL, 10, NULL, 3, 1, '2026-10-26 09:00:00', '2026-10-26 09:00:00')",
+            "INSERT OR IGNORE INTO rust_gallery_albums (id, title, slug, description, meetup_id, cover_photo_id, sort_order, published, created_at, updated_at) VALUES (4, 'Winter party (draft)', 'winter-party', NULL, NULL, NULL, 4, 0, '2026-12-03 09:00:00', '2026-12-03 09:00:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (1, 1, 9, 'gallery/lightning-talk.jpg', 'gallery/thumbs/lightning-talk.jpg', 1200, 800, 'A speaker presenting code on a projector screen', 'Lightning talk: query plans in plain English', '2026-11-24', 1, 1, '2026-11-25 10:01:00', '2026-11-25 10:01:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (2, 1, 9, 'gallery/whiteboard.jpg', 'gallery/thumbs/whiteboard.jpg', 1200, 800, 'Three people sketching an architecture diagram on a whiteboard', 'Whiteboarding the replication setup', '2026-11-24', 2, 1, '2026-11-25 10:02:00', '2026-11-25 10:02:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (3, 1, 9, 'gallery/pizza.jpg', 'gallery/thumbs/pizza.jpg', 1200, 800, 'Hands reaching for pizza slices beside open laptops', 'Fuel for the debugging session', '2026-11-24', 3, 1, '2026-11-25 10:03:00', '2026-11-25 10:03:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (4, 1, 9, 'gallery/build-night.jpg', 'gallery/thumbs/build-night.jpg', 1200, 800, 'People working on laptops at long tables', NULL, '2026-11-24', 4, 0, '2026-11-25 10:04:00', '2026-11-25 10:04:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (5, 2, 8, 'gallery/happy-hour.jpg', 'gallery/thumbs/happy-hour.jpg', 1200, 800, 'Developers chatting over beers at a brewery', 'Autumn happy hour at the brewery', '2026-12-01', 1, 1, '2026-11-25 10:05:00', '2026-11-25 10:05:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (6, 2, 8, 'gallery/rooftop.jpg', 'gallery/thumbs/rooftop.jpg', 1200, 800, 'A rooftop gathering at sunset over the Albany skyline', 'Sunset over the Hudson', '2026-12-01', 2, 1, '2026-11-25 10:06:00', '2026-11-25 10:06:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (7, 3, 10, 'gallery/group-photo.jpg', 'gallery/thumbs/group-photo.jpg', 1200, 800, 'A group of smiling attendees outside a brick building', 'The Hacktoberfest kickoff crew', '2026-10-25', 1, 1, '2026-11-25 10:07:00', '2026-11-25 10:07:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (8, 3, 10, 'gallery/stickers.jpg', 'gallery/thumbs/stickers.jpg', 1200, 800, 'A laptop covered in developer stickers', 'Sticker swap', '2026-10-25', 2, 1, '2026-11-25 10:08:00', '2026-11-25 10:08:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (9, 4, NULL, 'gallery/happy-hour.jpg', 'gallery/thumbs/happy-hour.jpg', 1200, 800, 'Developers chatting over beers at a brewery', NULL, NULL, 1, 1, '2026-11-25 10:09:00', '2026-11-25 10:09:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (10, NULL, NULL, 'gallery/build-night.jpg', 'gallery/thumbs/build-night.jpg', 1200, 800, 'People working on laptops at long tables in a coworking space', 'Monthly build night', '2026-11-15', 1, 1, '2026-11-25 10:10:00', '2026-11-25 10:10:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (11, NULL, NULL, 'gallery/pizza.jpg', 'gallery/thumbs/pizza.jpg', 1200, 800, 'Pizza boxes and laptops on a table', NULL, '2026-11-15', 2, 1, '2026-11-25 10:11:00', '2026-11-25 10:11:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (12, NULL, 8, 'gallery/stickers.jpg', 'gallery/thumbs/stickers.jpg', 1200, 800, 'A laptop covered in developer stickers', 'Stickers at the happy hour', '2026-12-01', 3, 1, '2026-11-25 10:12:00', '2026-11-25 10:12:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (13, NULL, NULL, 'gallery/lightning-talk.jpg', 'gallery/thumbs/lightning-talk.jpg', 1200, 800, 'A speaker presenting code to an audience', NULL, NULL, 4, 1, '2026-11-25 10:13:00', '2026-11-25 10:13:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (14, NULL, NULL, 'gallery/rooftop.jpg', 'gallery/thumbs/rooftop.jpg', 1200, 800, 'Attendees mingling on a rooftop at sunset', 'Summer rooftop meetup', '2026-08-20', 5, 1, '2026-11-25 10:14:00', '2026-11-25 10:14:00')",
+            "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (15, NULL, NULL, 'gallery/group-photo.jpg', 'gallery/thumbs/group-photo.jpg', 1200, 800, 'A group photo outside a brick building', NULL, NULL, 6, 0, '2026-11-25 10:15:00', '2026-11-25 10:15:00')"
         ]
     }
 }

@@ -143,6 +143,40 @@ export function TextField({ label, error, helper, required, onChange, fieldClass
     );
 }
 
+export function SelectField({
+    label,
+    value,
+    onChange,
+    error,
+    helper,
+    required,
+    children,
+}: {
+    label: ReactNode;
+    value: string | number;
+    onChange: (value: string) => void;
+    error?: string;
+    helper?: ReactNode;
+    required?: boolean;
+    children: ReactNode;
+}) {
+    const id = useId();
+
+    return (
+        <Field label={label} required={required} error={error} helper={helper} htmlFor={id}>
+            <select
+                id={id}
+                value={value}
+                required={required}
+                onChange={(event) => onChange(event.target.value)}
+                className={inputClass(error, 'admin-select')}
+            >
+                {children}
+            </select>
+        </Field>
+    );
+}
+
 export function Toggle({
     label,
     checked,

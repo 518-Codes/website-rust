@@ -14,6 +14,7 @@
 // its shots, for a state the fixture doesn't have, such as an avatar whose file is missing. A
 // `setup` may name a list in the manifest's `fixtures` instead, for data several pages share, such as
 // the forum's posts (the `rust_*` tables exist only on the Rust site, so those pages have no `php_path`).
+// A step's `{repo}` is the repository's path, for a file to upload, such as the gallery's sample photos.
 // A page's optional `viewports` limits it to some of the manifest's viewports, such as
 // ["mobile"] for the admin panel's sidebar drawer.
 import { execFileSync } from 'node:child_process';
@@ -127,7 +128,7 @@ for (const shot of options.shots) {
                     // A state behind a form, such as a validation error: fill fields and click, the
                     // same selectors on both sites.
                     for (const step of page.steps ?? []) {
-                        browser(session, ...step);
+                        browser(session, ...step.map((arg) => arg.replaceAll('{repo}', repo)));
                         browser(session, 'wait', '--load', 'networkidle');
                     }
                     // A full-page shot of a scrolled page repeats the sticky nav mid-page.

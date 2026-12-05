@@ -403,3 +403,113 @@ async fn saving_a_php_meetup_unchanged_keeps_its_rows(app: Application) -> larav
 
     Ok(())
 }
+
+/// The gallery's rust_* tables hold meetup ids but no constraint the PHP app could trip over: an
+/// admin from the PHP fixture uploads photos into an album, linked to a PHP meetup, and when that
+/// meetup is deleted (as the PHP app's Filament panel does) the photos stay, unlinked.
+#[laravel::test(app = compat_app)]
+async fn gallery_photos_link_to_php_meetups_and_survive_their_deletion(app: Application) -> laravel::Result<()> {
+    if !has_fixture() {
+        return Ok(());
+    }
+    let disk = storage::fake("public")?;
+    let admin = admin().await?;
+    let wednesday: i64 = text(&meetup_row("wednesday-happy-hour").await?, "id").parse()?;
+
+    app.post("/admin/meetups")
+        .acting_as(&admin)
+        .form(pairs(&[
+            ("title", "Gallery Night"),
+            ("slug", "gallery-night"),
+            ("description", "<p>Photos.</p>"),
+            ("location", "Albany, NY"),
+            ("latitude", "42.6525793"),
+            ("longitude", "-73.7562317"),
+            ("starts_at", "2027-04-01T18:00"),
+            ("status", "published"),
+        ]))
+        .await
+        .assert_redirect();
+    let night: i64 = text(&meetup_row("gallery-night").await?, "id").parse()?;
+
+    app.post("/admin/albums")
+        .acting_as(&admin)
+        .form(pairs(&[
+            ("title", "Compat album"),
+            ("slug", "compat-album"),
+            ("meetup_id", &night.to_string()),
+            ("published", "1"),
+        ]))
+        .await
+        .assert_redirect();
+    let album: i64 = text(
+        &db::query!("SELECT CAST(id AS TEXT) AS id FROM rust_gallery_albums WHERE slug = 'compat-album'")
+            .select()
+            .await?[0],
+        "id",
+    )
+    .parse()?;
+
+    app.post("/admin/photos")
+        .acting_as(&admin)
+        .attach("photos[0][file]", Attachment::fake_image("a.png", 64, 48))
+        .form(pairs(&[
+            ("photos[0][alt]", "At the bar"),
+            ("album_id", &album.to_string()),
+            ("meetup_id", &wednesday.to_string()),
+            ("taken_on", "2026-11-18"),
+            ("published", "1"),
+        ]))
+        .await
+        .assert_redirect_to(format!("/admin/albums/{album}/edit"));
+    app.post("/admin/photos")
+        .acting_as(&admin)
+        .attach("photos[0][file]", Attachment::fake_image("b.png", 64, 48))
+        .form(pairs(&[
+            ("photos[0][alt]", "At the venue"),
+            ("album_id", &album.to_string()),
+            ("meetup_id", &night.to_string()),
+            ("published", "1"),
+        ]))
+        .await
+        .assert_redirect();
+
+    let photos = db::query!(
+        "SELECT CAST(id AS TEXT) AS id, path, CAST(meetup_id AS TEXT) AS meetup_id, CAST(taken_on AS TEXT) AS taken_on
+        FROM rust_gallery_photos WHERE album_id = {album} ORDER BY id"
+    )
+    .select()
+    .await?;
+    assert_eq!(photos.len(), 2);
+    assert_eq!(text(&photos[0], "meetup_id"), wednesday.to_string());
+    assert_eq!(text(&photos[0], "taken_on"), "2026-11-18");
+    disk.assert_exists(&text(&photos[0], "path")).await;
+
+    for url in [
+        format!("/admin/albums/{album}/edit"),
+        format!("/admin/photos/{}/edit", text(&photos[0], "id")),
+    ] {
+        app.get(&url).acting_as(&admin).await.assert_ok();
+    }
+    app.get("/gallery/compat-album")
+        .await
+        .assert_ok()
+        .assert_see("At the bar")
+        .assert_see_html(r#"data-meetup-url="/events/wednesday-happy-hour""#)
+        .assert_see_html(r#"data-meetup-url="/events/gallery-night""#);
+
+    // The PHP app deletes a meetup with plain SQL cascades, so the photos' foreign key must let go.
+    db::query!("DELETE FROM meetups WHERE id = {night}").delete().await?;
+    let venue_photo: i64 = text(&photos[1], "id").parse()?;
+    let unlinked =
+        db::query!("SELECT CAST(meetup_id AS TEXT) AS meetup_id FROM rust_gallery_photos WHERE id = {venue_photo}")
+            .select()
+            .await?;
+    assert_eq!(text(&unlinked[0], "meetup_id"), "NULL", "the photo outlives its meetup");
+    app.get("/gallery/compat-album")
+        .await
+        .assert_ok()
+        .assert_see("At the venue");
+
+    Ok(())
+}

@@ -5,13 +5,14 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::http::handlers::admin::{
-    comments as admin_comments, dashboard, meetups, posts as admin_posts, reports as admin_reports, rsvps,
-    session as admin_session, skills, tags, users,
+    album_covers, albums, comments as admin_comments, dashboard, meetups, photo_moves, photo_publications, photos,
+    posts as admin_posts, reports as admin_reports, rsvps, session as admin_session, skills, tags, users,
 };
 use crate::http::handlers::{
     api_docs, api_specification, code_of_conduct, email_verifications, event_accounts, event_calendars, event_rsvps,
-    events, home, host, map_events, member_tokens, members, post_comments, post_feeds, post_images, post_previews,
-    post_publications, post_reactions, posts, region_map, registration, reports, session, storage_files, terminal,
+    events, gallery, home, host, map_events, member_tokens, members, post_comments, post_feeds, post_images,
+    post_previews, post_publications, post_reactions, posts, region_map, registration, reports, session, storage_files,
+    terminal,
 };
 use crate::http::middleware::{
     HandleInertiaRequests, authenticate_admin, redirect_to_panel, require_admin, require_verified_email,
@@ -27,6 +28,9 @@ pub fn routes(route: &mut Router) {
     route.get("/api/map-events", map_events::index);
     route.get("/api/docs", api_docs::show);
     route.get("/api/docs.json", api_specification::show);
+
+    route.get("/gallery", gallery::index);
+    route.get("/gallery/{gallery_album:slug}", gallery::show);
 
     route.get("/events", events::index);
     route.get("/events/{slug}", events::show);
@@ -186,6 +190,27 @@ fn admin(route: &mut Router) {
     route.get("/tags/{tag}/edit", tags::edit);
     route.put("/tags/{tag}", tags::update);
     route.delete("/tags/{tag}", tags::destroy);
+
+    route.get("/photos", photos::index);
+    route.get("/photos/create", photos::create);
+    route
+        .post("/photos", photos::store)
+        .middleware(LimitUploads::megabytes(256));
+    route.delete("/photos", photos::selected::destroy);
+    route.get("/photos/{gallery_photo}/edit", photos::edit);
+    route.put("/photos/{gallery_photo}", photos::update);
+    route.delete("/photos/{gallery_photo}", photos::destroy);
+    route.post("/photos/{gallery_photo}/moves", photo_moves::store);
+    route.post("/photos/{gallery_photo}/publication", photo_publications::store);
+    route.delete("/photos/{gallery_photo}/publication", photo_publications::destroy);
+
+    route.get("/albums", albums::index);
+    route.get("/albums/create", albums::create);
+    route.post("/albums", albums::store);
+    route.get("/albums/{gallery_album}/edit", albums::edit);
+    route.put("/albums/{gallery_album}", albums::update);
+    route.delete("/albums/{gallery_album}", albums::destroy);
+    route.put("/albums/{gallery_album}/cover", album_covers::update);
 
     route.get("/reports", admin_reports::index);
     route.put("/reports/{report}", admin_reports::update);
