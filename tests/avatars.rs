@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use app::models::{PersonalAccessToken, User};
@@ -20,7 +19,9 @@ const BUCKET_URL: &str = "https://fls-518.laravel.cloud";
 struct Bucket {
     endpoint: String,
     objects: Mutex<HashMap<String, Vec<u8>>>,
-    requests: AtomicUsize,
+    /// Every key any test asked for. The tests share the bucket and run in parallel, so a test
+    /// checks for its own keys rather than counting requests.
+    requested: Mutex<Vec<String>>,
 }
 
 fn bucket() -> &'static Bucket {
@@ -31,7 +32,7 @@ fn bucket() -> &'static Bucket {
         let bucket: &'static Bucket = Box::leak(Box::new(Bucket {
             endpoint: format!("http://{}", listener.local_addr().expect("an address")),
             objects: Mutex::default(),
-            requests: AtomicUsize::new(0),
+            requested: Mutex::default(),
         }));
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
@@ -44,7 +45,6 @@ fn bucket() -> &'static Bucket {
 
 impl Bucket {
     fn serve(&self, stream: TcpStream) {
-        self.requests.fetch_add(1, Ordering::SeqCst);
         let mut reader = BufReader::new(stream);
         let mut request_line = String::new();
         reader.read_line(&mut request_line).expect("a request line");
@@ -55,6 +55,7 @@ impl Bucket {
             .split('?')
             .next()
             .unwrap_or_default();
+        self.requested.lock().unwrap().push(key.to_owned());
 
         let mut length = 0;
         loop {
@@ -224,14 +225,17 @@ async fn a_missing_avatar_file_falls_back_to_the_initials_without_asking_the_buc
     let image = format!(
         r#"<img src="{url}" alt="Ada Lovelace" data-initials="AL" onerror="this.replaceWith(this.dataset.initials)">"#
     );
-    let before = bucket().requests.load(Ordering::SeqCst);
 
     app.get("/members/ada").await.assert_ok().assert_see_html(&image);
     app.get("/members").await.assert_ok().assert_see_html(&image);
 
-    assert_eq!(
-        bucket().requests.load(Ordering::SeqCst),
-        before,
+    assert!(
+        !bucket()
+            .requested
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|key| key == "avatars/missing.png"),
         "rendering a page doesn't check the bucket"
     );
     assert_eq!(
