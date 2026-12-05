@@ -1,0 +1,43 @@
+{% extends "layouts.app" %}
+
+{% block styles %}
+        .gallery-page { max-width: 1200px; margin: 0 auto; padding: 56px 32px 0; }
+        .gallery-back { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
+        .gallery-head { margin: 20px 0 32px; border-bottom: 2px solid var(--fg); padding-bottom: 24px; }
+        .gallery-head h1 { font-size: 48px; letter-spacing: -0.02em; margin: 0; line-height: 1.05; font-weight: 800; }
+        .gallery-head .sub { color: var(--fg-dim); margin-top: 12px; max-width: 64ch; font-size: 15px; line-height: 1.6; }
+        .gallery-head .meta { margin-top: 14px; font-size: 12px; color: var(--fg-mute); letter-spacing: 0.04em; }
+        .gallery-head .meta .count { color: var(--accent); }
+        .gallery-empty { border: 2px dashed var(--rule-2); padding: 40px; text-align: center; color: var(--fg-dim); }
+        .gallery-pager { display: flex; justify-content: space-between; margin-top: 28px; }
+        @media (max-width: 640px) {
+            .gallery-page { padding: 32px 20px 0; }
+            .gallery-head h1 { font-size: 32px; }
+        }
+{% endblock %}
+
+{% block content %}
+<div class="gallery-page">
+    <a href="/gallery" class="gallery-back">← gallery</a>
+    <div class="gallery-head">
+        <h1>{{ album.title }}</h1>
+        {% if album.description %}<p class="sub">{{ album.description }}</p>{% endif %}
+        <div class="meta">
+            <span class="count">{{ total }} photo{% if total != 1 %}s{% endif %}</span>
+            · {% if album.meetup %}<a href="{{ album.meetup.url }}">{{ album.meetup.title }}</a> · {% endif %}{{ album.date }}
+        </div>
+    </div>
+
+    {% if photos %}
+        {% include "partials.photo_grid" %}
+        {% if newer_url or older_url %}
+            <nav class="gallery-pager" aria-label="Pages">
+                {% if newer_url %}<a href="{{ newer_url }}" class="btn btn-ghost">← previous</a>{% else %}<span></span>{% endif %}
+                {% if older_url %}<a href="{{ older_url }}" class="btn btn-ghost">more →</a>{% endif %}
+            </nav>
+        {% endif %}
+    {% else %}
+        <div class="gallery-empty">No photos in this album yet.</div>
+    {% endif %}
+</div>
+{% endblock %}

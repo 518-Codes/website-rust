@@ -46,6 +46,8 @@ fn nav_section(path: &str) -> Option<&'static str> {
         Some("members")
     } else if path.starts_with("posts") {
         Some("posts")
+    } else if path.starts_with("gallery") {
+        Some("gallery")
     } else if path == "host" {
         Some("host")
     } else {
