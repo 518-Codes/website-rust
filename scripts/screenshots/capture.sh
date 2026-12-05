@@ -48,6 +48,15 @@ php_env sqlite "$work/php-emails.sqlite" env APP_NAME="518 Codes" APP_URL="http:
     cargo test --quiet --test email_previews > "$work/emails-rust.log" 2>&1) \
     || { cat "$work/emails-rust.log" >&2; exit 1; }
 
+# The gallery pages show the sample photos in scripts/screenshots/gallery, which the Rust site serves
+# from its public disk, each with the 640px thumbnail the admin's uploads get.
+echo "==> Installing the gallery's sample photos"
+mkdir -p "$repo/storage/app/public/gallery/thumbs"
+for photo in "$repo"/scripts/screenshots/gallery/*.jpg; do
+    cp "$photo" "$repo/storage/app/public/gallery/"
+    convert "$photo" -resize 640x -quality 78 "$repo/storage/app/public/gallery/thumbs/$(basename "$photo")"
+done
+
 [ -f "$php_dir/public/build/manifest.json" ] || (cd "$php_dir" && npm ci --silent && npm run build --silent)
 
 pids=()

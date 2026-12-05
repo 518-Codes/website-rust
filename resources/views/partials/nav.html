@@ -7,6 +7,7 @@
         <li><a href="/events"{% if nav_section == "events" %} class="active"{% endif %}>events</a></li>
         <li><a href="/members"{% if nav_section == "members" %} class="active"{% endif %}>members</a></li>
         <li><a href="/posts"{% if nav_section == "posts" %} class="active"{% endif %}>posts</a></li>
+        <li><a href="/gallery"{% if nav_section == "gallery" %} class="active"{% endif %}>gallery</a></li>
         <li><a href="/#about">about</a></li>
         <li><a href="{{ url("/host") }}"{% if nav_section == "host" %} class="active"{% endif %}>host</a></li>
     </ul>
@@ -56,6 +57,9 @@
         </a>
         <a href="/posts"{% if nav_section == "posts" %} class="active"{% endif %} onclick="navClose()">
             <span class="prefix">›</span>posts
+        </a>
+        <a href="/gallery"{% if nav_section == "gallery" %} class="active"{% endif %} onclick="navClose()">
+            <span class="prefix">›</span>gallery
         </a>
         <a href="/#about" onclick="navClose()">
             <span class="prefix">›</span>about

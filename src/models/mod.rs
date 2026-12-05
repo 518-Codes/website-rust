@@ -1,6 +1,7 @@
 //! The models for the PHP app's tables. Each one reads and writes the table exactly as the PHP
 //! app created it; see AGENTS.md for the schema-compatibility rules.
 
+mod gallery;
 mod local_time;
 mod meetup;
 mod personal_access_token;
@@ -10,6 +11,7 @@ mod rsvp;
 mod tag;
 mod user;
 
+pub use gallery::{GalleryAlbum, GalleryAlbumFactory, GalleryPhoto, GalleryPhotoFactory, StoredPhoto};
 pub use local_time::{LocalDateTime, TIMEZONE, zone};
 pub use meetup::{Meetup, MeetupFactory, MeetupScheduleItem, MeetupStatus};
 pub use personal_access_token::{PersonalAccessToken, Tokenable};
