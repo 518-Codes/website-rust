@@ -7,6 +7,7 @@ use laravel::model::create;
 use laravel::prelude::*;
 use laravel::view::View;
 
+use crate::http::handlers::email_verifications;
 use crate::models::User;
 
 #[laravel::input]
@@ -26,7 +27,7 @@ pub async fn create() -> View {
     view("auth.register", data! { title => "register · 518.codes" })
 }
 
-/// Creates the member, logs them in, and sends them to their profile to fill it in. The email keeps
+/// Creates the member, logs them in, emails them a verification link, and sends them to their profile to fill it in. The email keeps
 /// the case it was typed in, as the PHP app stores it.
 pub async fn store(auth: Auth<User>, Valid(form): Valid<Registration>) -> laravel::Result<Redirect> {
     let member = create!(User {
@@ -38,6 +39,7 @@ pub async fn store(auth: Auth<User>, Valid(form): Valid<Registration>) -> larave
     .await?;
 
     auth.login(&member).await?;
+    email_verifications::send_link(&member).await?;
 
     Ok(Redirect::to(format!("/members/{}/edit", form.username)))
 }

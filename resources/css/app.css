@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './post-content.css';
 
 @source '../js';
 

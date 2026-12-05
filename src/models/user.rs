@@ -7,7 +7,7 @@ use laravel::notification::ReceivesMail;
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use super::{Experience, LocalDateTime, PersonalAccessToken, Project, Rsvp, Skill};
+use super::{CommentEmailOptOut, Experience, LocalDateTime, PersonalAccessToken, Post, Project, Rsvp, Skill};
 
 /// A member of the site. Admins (`is_admin`) can open the admin panel.
 ///
@@ -51,6 +51,8 @@ pub struct User {
     pub projects: HasMany<Project>,
     #[has_many]
     pub rsvps: HasMany<Rsvp>,
+    #[has_many]
+    pub posts: HasMany<Post>,
     #[morph_many(PersonalAccessToken::tokenable)]
     pub tokens: MorphMany<PersonalAccessToken>,
 }
@@ -79,6 +81,35 @@ impl User {
             Ok(url) => Ok(Some(url)),
             Err(_) => Ok(Some(laravel::storage::disk(Self::AVATAR_DISK)?.url(path).await?)),
         }
+    }
+
+    /// Whether the member confirmed their email, which writing posts and comments needs.
+    pub fn has_verified_email(&self) -> bool {
+        self.email_verified_at.is_some()
+    }
+
+    /// Whether the member wants emails about comments on their posts and replies to their comments.
+    pub async fn wants_comment_emails(&self) -> laravel::Result<bool> {
+        Ok(!CommentEmailOptOut::query()
+            .filter(CommentEmailOptOut::user_id.eq(self.id))
+            .exists()
+            .await?)
+    }
+
+    pub async fn set_comment_emails(&self, wanted: bool) -> laravel::Result<()> {
+        if wanted {
+            CommentEmailOptOut::query()
+                .filter(CommentEmailOptOut::user_id.eq(self.id))
+                .delete()
+                .await?;
+        } else if self.wants_comment_emails().await? {
+            create!(CommentEmailOptOut {
+                user_id: self.id,
+                created_at: LocalDateTime::now()
+            })
+            .await?;
+        }
+        Ok(())
     }
 
     /// The letters in the member's avatar when they have no photo: the first letter of the name and

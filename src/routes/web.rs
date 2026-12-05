@@ -1,14 +1,21 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::{LimitUploads, PreventRequestForgery};
+use laravel::http::middleware::{LimitUploads, PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::inertia;
 use laravel::prelude::*;
+use laravel::rate_limit::Limit;
 
-use crate::http::handlers::admin::{dashboard, meetups, rsvps, session as admin_session, skills, tags, users};
-use crate::http::handlers::{
-    api_docs, api_specification, code_of_conduct, event_accounts, event_calendars, event_rsvps, events, home, host,
-    map_events, member_tokens, members, region_map, registration, session, storage_files, terminal,
+use crate::http::handlers::admin::{
+    comments as admin_comments, dashboard, meetups, posts as admin_posts, reports as admin_reports, rsvps,
+    session as admin_session, skills, tags, users,
 };
-use crate::http::middleware::{HandleInertiaRequests, authenticate_admin, redirect_to_panel, require_admin};
+use crate::http::handlers::{
+    api_docs, api_specification, code_of_conduct, email_verifications, event_accounts, event_calendars, event_rsvps,
+    events, home, host, map_events, member_tokens, members, post_comments, post_feeds, post_images, post_previews,
+    post_publications, post_reactions, posts, region_map, registration, reports, session, storage_files, terminal,
+};
+use crate::http::middleware::{
+    HandleInertiaRequests, authenticate_admin, redirect_to_panel, require_admin, require_verified_email,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::show);
@@ -49,7 +56,10 @@ pub fn routes(route: &mut Router) {
         route.post("/members/{user:username}/tokens/{token}/delete", member_tokens::destroy);
     });
 
-    // Only the admin panel renders with Inertia, so public pages keep their HTML error views.
+    forum(route);
+
+    // Only the admin panel and the post editor render with Inertia, so public pages keep their
+    // HTML error views.
     route
         .prefix("/admin")
         .middleware(inertia::middleware(HandleInertiaRequests))
@@ -69,6 +79,73 @@ pub fn routes(route: &mut Router) {
     route
         .fallback(async || laravel::abort(404))
         .without_middleware::<PreventRequestForgery>();
+}
+
+/// Posts: reading is public; writing needs a verified email, and every write has its own limit.
+fn forum(route: &mut Router) {
+    route.get("/posts", posts::index);
+    route.get("/posts/feed.xml", post_feeds::show);
+    route.get("/posts/{post:slug}", posts::show);
+
+    route.middleware(Authenticate).group(|route| {
+        route.get("/verify-email", email_verifications::create);
+        route
+            .post("/verify-email", email_verifications::store)
+            .middleware(Throttle::per_minute(6).bucket("verification-resend"));
+        route
+            .get("/verify-email/{id}/{hash}", email_verifications::show)
+            .middleware(ValidateSignature)
+            .middleware(Throttle::per_minute(6).bucket("verification-verify"));
+
+        route
+            .post("/reports", reports::store)
+            .middleware(Throttle::per_hour(20).bucket("reports"));
+
+        route.middleware(require_verified_email).group(|route| {
+            route
+                .post("/posts", posts::store)
+                .middleware(Throttle::per_hour(5).and(Limit::per_day(10)).bucket("posts"));
+            route
+                .put("/posts/{post}", posts::update)
+                .middleware(Throttle::per_minute(30).bucket("post-saves"));
+            route.delete("/posts/{post}", posts::destroy);
+            route
+                .post("/posts/{post}/publication", post_publications::store)
+                .middleware(Throttle::per_hour(5).bucket("post-publications"));
+            route.delete("/posts/{post}/publication", post_publications::destroy);
+            route
+                .post("/posts/previews", post_previews::store)
+                .middleware(Throttle::per_minute(60).bucket("post-previews"));
+            route
+                .post("/posts/images", post_images::store)
+                .middleware(LimitUploads::megabytes(10))
+                .middleware(Throttle::per_hour(60).bucket("post-images"));
+
+            route
+                .post("/posts/{post:slug}/comments", post_comments::store)
+                .middleware(Throttle::per_minute(5).and(Limit::per_hour(40)).bucket("comments"));
+            route
+                .put("/comments/{post_comment}", post_comments::update)
+                .middleware(Throttle::per_minute(30).bucket("comment-edits"));
+            route.delete("/comments/{post_comment}", post_comments::destroy);
+
+            route
+                .post("/posts/{post:slug}/reactions", post_reactions::store)
+                .middleware(Throttle::per_minute(60).bucket("reactions"));
+            route
+                .delete("/posts/{post:slug}/reactions", post_reactions::destroy)
+                .middleware(Throttle::per_minute(60).bucket("reactions"));
+        });
+    });
+
+    route
+        .middleware(inertia::middleware(HandleInertiaRequests))
+        .middleware(Authenticate)
+        .middleware(require_verified_email)
+        .group(|route| {
+            route.get("/posts/new", posts::create);
+            route.get("/posts/{post}/edit", posts::edit);
+        });
 }
 
 /// Filament's URLs: `/admin/{resource}`, `/create`, and `/{record}/edit`.
@@ -109,6 +186,17 @@ fn admin(route: &mut Router) {
     route.get("/tags/{tag}/edit", tags::edit);
     route.put("/tags/{tag}", tags::update);
     route.delete("/tags/{tag}", tags::destroy);
+
+    route.get("/reports", admin_reports::index);
+    route.put("/reports/{report}", admin_reports::update);
+
+    route.get("/posts", admin_posts::index);
+    route.put("/posts/{post}", admin_posts::update);
+    route.delete("/posts/{post}", admin_posts::destroy);
+
+    route.get("/comments", admin_comments::index);
+    route.put("/comments/{post_comment}", admin_comments::update);
+    route.delete("/comments/{post_comment}", admin_comments::destroy);
 
     route.get("/users", users::index);
     route.get("/users/{user}/edit", users::edit);

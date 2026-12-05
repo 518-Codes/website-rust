@@ -2,15 +2,23 @@ import { Link, useForm } from '@inertiajs/react';
 import { Button, buttonClass, TextField, Toggle } from '../../../components/admin/ui';
 import AdminLayout from '../../../layouts/AdminLayout';
 
-type User = { id: number; name: string; email: string; username: string | null; is_admin: boolean };
+type User = {
+    id: number;
+    name: string;
+    email: string;
+    username: string | null;
+    is_admin: boolean;
+    email_verified: boolean;
+};
 
-/** Filament's user edit page: name, email, username, and the "Admin access" toggle. */
+/** Filament's user edit page: name, email, username, and the "Admin access" toggle, plus "Email verified". */
 export default function Edit({ user }: { user: User }) {
     const form = useForm({
         name: user.name,
         email: user.email,
         username: user.username ?? '',
         is_admin: user.is_admin,
+        email_verified: user.email_verified,
     });
 
     return (
@@ -50,6 +58,13 @@ export default function Edit({ user }: { user: User }) {
                             label="Admin access"
                             checked={form.data.is_admin}
                             onChange={(checked) => form.setData('is_admin', checked)}
+                        />
+                    </div>
+                    <div className="flex items-end pb-1.5">
+                        <Toggle
+                            label="Email verified"
+                            checked={form.data.email_verified}
+                            onChange={(checked) => form.setData('email_verified', checked)}
                         />
                     </div>
                 </div>

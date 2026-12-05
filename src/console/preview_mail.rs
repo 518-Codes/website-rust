@@ -1,20 +1,23 @@
 use laravel::console::{Console, command};
 use laravel::mail::{self, Address, Mailable};
 
-use crate::mail::{EventDetails, MeetupAnnouncementEmail, MeetupReminderEmail, RsvpConfirmationEmail};
+use crate::mail::{
+    EventDetails, MeetupAnnouncementEmail, MeetupReminderEmail, PostCommentEmail, RsvpConfirmationEmail,
+};
 use crate::models::{Meetup, User};
 
-const TYPES: [&str; 4] = [
+const TYPES: [&str; 5] = [
     "rsvp-confirmation",
     "meetup-announcement",
     "meetup-reminder-24h",
     "meetup-reminder-1h",
+    "post-comment",
 ];
 
 /// Send preview emails for one or all notification types.
 #[command("mail:preview")]
 pub async fn preview_mail(
-    /// rsvp-confirmation|meetup-announcement|meetup-reminder-24h|meetup-reminder-1h|all
+    /// rsvp-confirmation|meetup-announcement|meetup-reminder-24h|meetup-reminder-1h|post-comment|all
     #[arg(default_value = "all")]
     kind: String,
     console: &mut Console,
@@ -48,6 +51,7 @@ pub async fn preview_mail(
                 send(&recipient, email).await?;
             }
             "meetup-announcement" => send(&recipient, MeetupAnnouncementEmail { event: event.clone() }).await?,
+            "post-comment" => send(&recipient, PostCommentEmail::sample()).await?,
             timing => {
                 let timing = timing.trim_start_matches("meetup-reminder-");
                 let email = MeetupReminderEmail {

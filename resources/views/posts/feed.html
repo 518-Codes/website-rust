@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+<title>518.codes posts{% if tag %} · #{{ tag }}{% endif %}</title>
+<link>{{ link }}</link>
+<atom:link href="{{ self_url }}" rel="self" type="application/rss+xml"/>
+<description>Things members of 518.codes built and learned.</description>
+<language>en-us</language>
+{% for item in items %}
+<item>
+<title>{{ item.title }}</title>
+<link>{{ item.url }}</link>
+<guid isPermaLink="true">{{ item.url }}</guid>
+<dc:creator>{{ item.author }}</dc:creator>
+<pubDate>{{ item.published }}</pubDate>
+{% for tag in item.tags %}<category>{{ tag }}</category>
+{% endfor %}<description>{{ item.html }}</description>
+</item>
+{% endfor %}
+</channel>
+</rss>

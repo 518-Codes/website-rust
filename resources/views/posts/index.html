@@ -1,0 +1,148 @@
+{% extends "layouts.app" %}
+
+{% block styles %}
+        .posts-page { max-width: 1200px; margin: 0 auto; padding: 56px 32px 0; }
+        .posts-head {
+            display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end;
+            margin-bottom: 32px; border-bottom: 2px solid var(--fg); padding-bottom: 24px;
+        }
+        .posts-head h1 { font-size: 56px; letter-spacing: -0.02em; margin: 0; line-height: 1; font-weight: 800; }
+        .posts-head h1 .pr { color: var(--accent); }
+        .posts-head .sub { color: var(--fg-dim); margin-top: 12px; max-width: 56ch; font-size: 15px; }
+        .posts-layout { display: grid; grid-template-columns: 1fr 280px; gap: 56px; align-items: start; }
+        .post-row {
+            display: grid; grid-template-columns: 1fr 180px; gap: 24px; align-items: start;
+            padding: 28px 0; border-bottom: 1px solid var(--hairline);
+        }
+        .post-row.no-cover { grid-template-columns: 1fr; }
+        .post-byline { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--fg-mute); letter-spacing: 0.04em; }
+        .post-byline a { color: var(--fg-dim); text-decoration: none; }
+        .post-byline a:hover { color: var(--accent); background: transparent; }
+        .post-avatar {
+            width: 26px; height: 26px; flex-shrink: 0; border: 1.5px solid var(--fg); background: var(--surface-2);
+            display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800;
+            color: var(--accent); overflow: hidden;
+        }
+        .post-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .post-row-title { display: block; margin: 10px 0 6px; font-size: 22px; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; color: var(--fg); text-decoration: none; }
+        .post-row-title:hover { background: transparent; color: var(--accent); }
+        .post-row-excerpt { font-family: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif; font-size: 16px; line-height: 1.55; color: var(--fg-dim); margin: 0; }
+        .post-row-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; font-size: 12px; color: var(--fg-mute); }
+        .post-row-meta a.chip { text-decoration: none; }
+        .post-row-meta a.chip:hover { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+        .post-row-cover { display: block; border: 2px solid var(--fg); aspect-ratio: 4 / 3; overflow: hidden; }
+        .post-row-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .post-row-cover:hover { background: transparent; }
+        .posts-empty { border: 2px dashed var(--rule-2); padding: 40px; text-align: center; color: var(--fg-dim); margin-top: 28px; }
+        .posts-pager { display: flex; justify-content: space-between; margin-top: 32px; }
+        .side-box { border: 2px solid var(--fg); box-shadow: var(--shadow-2); margin-bottom: 20px; }
+        .side-head { background: var(--fg); color: var(--bg); padding: 6px 12px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; }
+        .side-body { padding: 14px; font-size: 13px; color: var(--fg-dim); }
+        .tag-cloud { display: flex; flex-wrap: wrap; gap: 8px; }
+        .tag-cloud a { text-decoration: none; }
+        .tag-cloud a.chip:hover, .tag-cloud a.chip.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+        .tag-cloud .count { color: var(--fg-mute); margin-left: 6px; }
+        .tag-cloud a:hover .count, .tag-cloud a.active .count { color: var(--bg); }
+        .filter-note { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--fg-dim); margin-bottom: 4px; }
+        @media (max-width: 900px) {
+            .posts-layout { grid-template-columns: 1fr; gap: 24px; }
+            .posts-layout aside { order: -1; }
+            .posts-head { grid-template-columns: 1fr; }
+            .posts-head h1 { font-size: 40px; }
+        }
+        @media (max-width: 640px) {
+            .posts-page { padding: 32px 20px 0; }
+            .post-row { grid-template-columns: 1fr; gap: 14px; }
+            .post-row-cover { order: -1; aspect-ratio: 16 / 9; }
+            .post-row-title { font-size: 19px; }
+        }
+{% endblock %}
+
+{% macro avatar(author) -%}
+<span class="post-avatar">{% if author.avatar_url %}<img src="{{ author.avatar_url }}" alt="" data-initials="{{ author.initials }}" onerror="this.replaceWith(this.dataset.initials)">{% else %}{{ author.initials }}{% endif %}</span>
+{%- endmacro %}
+
+{% block content %}
+<div class="posts-page">
+    <div class="posts-head">
+        <div>
+            <h1><span class="pr">$</span> posts</h1>
+            <p class="sub">Things members built and learned, written up for the rest of us. Share yours.</p>
+        </div>
+        <div style="display: flex; gap: 12px; align-items: center;">
+            <a href="{{ feed_url }}" class="btn btn-ghost" style="font-size: 12px;">rss</a>
+            <a href="/posts/new" class="btn btn-primary" style="font-size: 12px; letter-spacing: 0.12em;">WRITE A POST →</a>
+        </div>
+    </div>
+
+    <div class="posts-layout">
+        <main>
+            {% if tag %}
+                <div class="filter-note">
+                    <span>tagged <span class="chip chip-accent">#{{ tag.name }}</span></span>
+                    <a href="/posts" style="font-size: 12px;">clear</a>
+                </div>
+            {% endif %}
+
+            {% for post in posts %}
+                <article class="post-row{% if not post.cover_url %} no-cover{% endif %}">
+                    <div>
+                        {% if post.author %}
+                            <div class="post-byline">
+                                {{ avatar(post.author) }}
+                                <a href="/members/{{ post.author.username }}">{{ post.author.name }}</a>
+                                <span>·</span>
+                                <time datetime="{{ post.published_iso }}">{{ post.published }}</time>
+                            </div>
+                        {% endif %}
+                        <a href="/posts/{{ post.slug }}" class="post-row-title">{{ post.title }}</a>
+                        {% if post.subtitle or post.excerpt %}
+                            <p class="post-row-excerpt">{{ post.subtitle or post.excerpt }}</p>
+                        {% endif %}
+                        <div class="post-row-meta">
+                            <span>{{ post.reading_minutes }} min read</span>
+                            <span>{{ post.comment_count }} comment{% if post.comment_count != 1 %}s{% endif %}</span>
+                            {% for t in post.tags %}
+                                <a href="/posts?tag={{ t.slug }}" class="chip">#{{ t.name }}</a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% if post.cover_url %}
+                        <a href="/posts/{{ post.slug }}" class="post-row-cover" tabindex="-1" aria-hidden="true"><img src="{{ post.cover_url }}" alt="" loading="lazy"></a>
+                    {% endif %}
+                </article>
+            {% else %}
+                <div class="posts-empty">
+                    {% if tag %}No posts tagged #{{ tag.name }} yet.{% else %}No posts yet. Be the first to write one.{% endif %}
+                </div>
+            {% endfor %}
+
+            {% if newer_url or older_url %}
+                <nav class="posts-pager">
+                    {% if newer_url %}<a href="{{ newer_url }}" class="btn btn-ghost">← newer</a>{% else %}<span></span>{% endif %}
+                    {% if older_url %}<a href="{{ older_url }}" class="btn btn-ghost">older →</a>{% endif %}
+                </nav>
+            {% endif %}
+        </main>
+
+        <aside>
+            {% if tags %}
+                <div class="side-box">
+                    <div class="side-head">// topics</div>
+                    <div class="side-body tag-cloud">
+                        {% for t in tags %}
+                            <a href="/posts?tag={{ t.slug }}" class="chip{% if tag and tag.slug == t.slug %} active{% endif %}">#{{ t.name }}<span class="count">{{ t.count }}</span></a>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+            <div class="side-box">
+                <div class="side-head">// how it works</div>
+                <div class="side-body">
+                    Write in Markdown or the rich editor. Code blocks get syntax highlighting. Posts go live when you publish, and anyone can read them. Members with a verified email can post and comment.
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+{% import "mail.macros" as lines %}
+
+{% block content %}
+{% if comment.is_reply %}
+{{ lines.heading(comment.commenter ~ " replied") }}
+{% call lines.line() %}{{ comment.commenter }} replied to your comment on <strong>{{ comment.post_title }}</strong>:{% endcall %}
+{% else %}
+{{ lines.heading("New comment") }}
+{% call lines.line() %}{{ comment.commenter }} commented on your post <strong>{{ comment.post_title }}</strong>:{% endcall %}
+{% endif %}
+<p style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; margin: 0 0 15px; padding: 12px 16px; border-left: 3px solid #5EFC8D; font-size: 15px; line-height: 1.6em; text-align: left; color: #9AB89C;">{{ comment.excerpt }}</p>
+{{ mail.button("Read the Comment", comment.url) }}
+{% call lines.line() %}You get these emails because "Comments on my posts" is on. <a href="{{ comment.preferences_url }}" style="font-family: 'JetBrains Mono', 'Courier New', Courier, monospace; color: #5EFC8D;">Change your preferences</a>.{% endcall %}
+{{ lines.regards() }}
+{% endblock %}
+
+{% block subcopy %}{% call mail.subcopy() %}{{ lines.trouble("Read the Comment", comment.url) }}{% endcall %}{% endblock %}

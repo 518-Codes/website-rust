@@ -2,6 +2,8 @@
     `title` and `description` variables, not the <title> block, so a page that only overrides the
     block keeps the default social title. -#}
 {% set meta_title = title | default("518.codes — Upstate NY Developer Group") %}
+{% set meta_image = og_image or url("/og-image.png") %}
+{% set meta_type = og_type | default("website") %}
 {% set meta_description = description | default("A developer community in New York's Capital Region. Weekly happy hours and monthly build nights around the 518.") %}
 
 <meta name="description" content="{{ meta_description }}">
@@ -15,21 +17,32 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 
-<meta property="og:type" content="website">
+<meta property="og:type" content="{{ meta_type }}">
 <meta property="og:site_name" content="518.codes">
 <meta property="og:title" content="{{ meta_title }}">
 <meta property="og:description" content="{{ meta_description }}">
 <meta property="og:url" content="{{ current_url }}">
-<meta property="og:image" content="{{ url("/og-image.png") }}">
-<meta property="og:image:secure_url" content="{{ url("/og-image.png") | replace("http://", "https://") }}">
+<meta property="og:image" content="{{ meta_image }}">
+<meta property="og:image:secure_url" content="{{ meta_image | replace("http://", "https://") }}">
+{% if og_image %}
+<meta property="og:image:alt" content="{{ meta_title }}">
+{% else %}
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{518} codes — Upstate NY Developer Group">
+{% endif %}
 <meta property="og:locale" content="en_US">
+{% if meta_type == "article" %}
+{% if article_published_time %}<meta property="article:published_time" content="{{ article_published_time }}">{% endif %}
+<meta property="article:author" content="{{ article_author }}">
+{% for tag in article_tags %}<meta property="article:tag" content="{{ tag }}">
+{% endfor %}
+{% endif %}
+{% if feed_url %}<link rel="alternate" type="application/rss+xml" title="518.codes posts" href="{{ feed_url }}">{% endif %}
 
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ meta_title }}">
 <meta name="twitter:description" content="{{ meta_description }}">
-<meta name="twitter:image" content="{{ url("/og-image.png") }}">
-<meta name="twitter:image:alt" content="{518} codes — Upstate NY Developer Group">
+<meta name="twitter:image" content="{{ meta_image }}">
+<meta name="twitter:image:alt" content="{% if og_image %}{{ meta_title }}{% else %}{518} codes — Upstate NY Developer Group{% endif %}">
