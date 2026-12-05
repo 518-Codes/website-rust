@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 
 use crate::markdown::{self, Heading};
 use crate::models::{
-    Post, PostComment, PostCommentPolicy, PostPolicy, PostReaction, PostStatus, PostTag, ReactionKind, Report,
-    ReportReason, ReportableType, Resolution, User,
+    PendingUpload, Post, PostComment, PostCommentPolicy, PostPolicy, PostReaction, PostStatus, PostTag, ReactionKind,
+    Report, ReportReason, ReportableType, Resolution, UploadKind, User,
 };
 
 const PER_PAGE: u64 = 15;
@@ -168,7 +168,7 @@ pub async fn store(
     Valid(input): Valid<PostInput>,
 ) -> laravel::Result<Json<Value>> {
     let slug = Post::unique_slug(&input.title, None).await?;
-    let cover_image_path = own_image(&user, input.cover_image_path);
+    let cover_image_path = issued_cover(&user, input.cover_image_path, None).await?;
     let mut post = create!(Post {
         user_id: user.id,
         title: input.title.trim(),
@@ -199,7 +199,7 @@ pub async fn update(
     } else {
         post.slug.clone()
     };
-    let cover_image_path = own_image(&user, input.cover_image_path);
+    let cover_image_path = issued_cover(&user, input.cover_image_path, post.cover_image_path.as_deref()).await?;
     update!(post {
         title: input.title.trim(),
         subtitle: input.subtitle.filter(|subtitle| !subtitle.trim().is_empty()),
@@ -238,10 +238,27 @@ pub async fn delete(post: &Post, moderator: Option<&User>) -> laravel::Result<()
     Ok(())
 }
 
-/// A cover image only counts when it's one of the member's own uploads.
-fn own_image(user: &User, path: Option<String>) -> Option<String> {
+/// A cover image only counts when it's the post's current cover, or an image this member uploaded
+/// through the editor, which the app issued the key for.
+async fn issued_cover(user: &User, path: Option<String>, current: Option<&str>) -> laravel::Result<Option<String>> {
+    let Some(path) = path else { return Ok(None) };
+    if current == Some(path.as_str()) {
+        return Ok(Some(path));
+    }
     let prefix = format!("{}/{}/", Post::IMAGE_DIRECTORY, user.id);
-    path.filter(|path| path.starts_with(&prefix) && !path.contains(".."))
+    if !path.starts_with(&prefix) || path.contains("..") {
+        return Ok(None);
+    }
+    let issued = PendingUpload::query()
+        .filter(
+            PendingUpload::user_id.eq(user.id)
+                & PendingUpload::kind.eq(UploadKind::PostImage)
+                & PendingUpload::path.eq(&path),
+        )
+        .exists()
+        .await?;
+
+    Ok(issued.then_some(path))
 }
 
 async fn sync_tags(post: &Post, names: &[String]) -> laravel::Result<()> {

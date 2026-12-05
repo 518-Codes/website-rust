@@ -1,7 +1,6 @@
 //! Posts: reading them, writing them in the editor, and who may do which.
 
 use app::models::{Post, PostReaction, PostStatus, PostTag, ReactionKind, User};
-use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -352,60 +351,6 @@ async fn only_the_author_changes_or_deletes_a_post(app: Application) -> laravel:
 }
 
 #[laravel::test]
-async fn a_cover_image_must_be_the_members_own_upload(app: Application) -> laravel::Result<()> {
-    let ada = ada().await?;
-
-    let response = app
-        .post("/posts")
-        .acting_as(&ada)
-        .json(json!({ "title": "Covers", "cover_image_path": "avatars/someone-else.png" }))
-        .await;
-    let id = response.json()["id"].as_u64().unwrap();
-    assert_eq!(Post::find_or_fail(id).await?.cover_image_path, None);
-
-    let own = format!("posts/{}/cover.jpg", ada.id);
-    app.put(format!("/posts/{id}"))
-        .acting_as(&ada)
-        .json(json!({ "title": "Covers", "cover_image_path": own }))
-        .await
-        .assert_ok();
-    assert_eq!(Post::find_or_fail(id).await?.cover_image_path, Some(own));
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn pasted_images_are_stored_under_posts(app: Application) -> laravel::Result<()> {
-    let disk = storage::fake("public")?;
-    let ada = ada().await?;
-
-    let response = app
-        .post("/posts/images")
-        .acting_as(&ada)
-        .header("Accept", "application/json")
-        .attach("image", Attachment::fake_image("screenshot.png", 3000, 100))
-        .await;
-    response.assert_ok();
-    let path = response.json()["path"].as_str().unwrap().to_owned();
-    assert!(
-        path.starts_with(&format!("posts/{}/", ada.id)) && path.ends_with(".png"),
-        "{path}"
-    );
-    disk.assert_exists(&path).await;
-    let stored = image::load_from_memory(&storage::disk("public")?.get(&path).await?).unwrap();
-    assert_eq!(stored.width(), 2400, "wide images are scaled down");
-
-    app.post("/posts/images")
-        .acting_as(&ada)
-        .header("Accept", "application/json")
-        .attach("image", Attachment::fake("notes.pdf", 10))
-        .await
-        .assert_unprocessable();
-
-    Ok(())
-}
-
-#[laravel::test]
 async fn only_images_uploaded_to_posts_render_inline(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("public")?;
     let base = Post::image_base_url().await?;
@@ -472,6 +417,35 @@ async fn starting_posts_is_rate_limited(app: Application) -> laravel::Result<()>
         .json(json!({ "title": "One too many" }))
         .await
         .assert_too_many_requests();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_post_with_images_opens_them_in_the_viewer(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let ada = ada().await?;
+    let base = Post::image_base_url().await?;
+    let plain = post_by(&ada, "Words only", "Just text.").await?;
+    let pictures = post_by(
+        &ada,
+        "Pictures",
+        &format!("![a diagram]({base}1/a.png)\n\nand more text"),
+    )
+    .await?;
+
+    app.get(format!("/posts/{}", plain.slug))
+        .await
+        .assert_ok()
+        .assert_dont_see_html(r#"id="lightbox""#);
+
+    // The viewer attaches to the article's images from its script, since the sanitizer would strip
+    // anything the markup carried.
+    app.get(format!("/posts/{}", pictures.slug))
+        .await
+        .assert_see_html(r#"id="lightbox""#)
+        .assert_see_html(r#"id="lb-fullscreen""#)
+        .assert_see_html(r#"".post-body:not(.composer-preview) img""#);
 
     Ok(())
 }

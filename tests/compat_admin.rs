@@ -450,27 +450,35 @@ async fn gallery_photos_link_to_php_meetups_and_survive_their_deletion(app: Appl
     )
     .parse()?;
 
+    // The browser sends the files to the bucket itself, with keys the app issued.
+    let issued = app
+        .post("/admin/photos/uploads")
+        .acting_as(&admin)
+        .json(json!({ "count": 2 }))
+        .await;
+    let keys: Vec<[String; 2]> = issued.json()["uploads"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|upload| ["photo", "thumbnail"].map(|name| upload[name]["path"].as_str().unwrap().to_owned()))
+        .collect();
+    for key in keys.iter().flatten() {
+        disk.put(key, b"\xFF\xD8\xFF\xE0jpeg\xFF\xD9".as_slice()).await?;
+    }
+    let photo = |keys: &[String; 2], alt: &str, meetup: i64, taken_on: Option<&str>| {
+        json!({
+            "photos": [{ "path": keys[0], "thumbnail_path": keys[1], "width": 2400, "height": 1600, "alt": alt }],
+            "album_id": album, "meetup_id": meetup, "taken_on": taken_on, "published": true,
+        })
+    };
     app.post("/admin/photos")
         .acting_as(&admin)
-        .attach("photos[0][file]", Attachment::fake_image("a.png", 64, 48))
-        .form(pairs(&[
-            ("photos[0][alt]", "At the bar"),
-            ("album_id", &album.to_string()),
-            ("meetup_id", &wednesday.to_string()),
-            ("taken_on", "2026-11-18"),
-            ("published", "1"),
-        ]))
+        .json(photo(&keys[0], "At the bar", wednesday, Some("2026-11-18")))
         .await
         .assert_redirect_to(format!("/admin/albums/{album}/edit"));
     app.post("/admin/photos")
         .acting_as(&admin)
-        .attach("photos[0][file]", Attachment::fake_image("b.png", 64, 48))
-        .form(pairs(&[
-            ("photos[0][alt]", "At the venue"),
-            ("album_id", &album.to_string()),
-            ("meetup_id", &night.to_string()),
-            ("published", "1"),
-        ]))
+        .json(photo(&keys[1], "At the venue", night, None))
         .await
         .assert_redirect();
 

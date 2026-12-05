@@ -773,6 +773,7 @@
                     "{repo}/scripts/screenshots/gallery/rooftop.jpg",
                     "{repo}/scripts/screenshots/gallery/stickers.jpg"
                 ],
+                ["wait", "2500"],
                 [
                     "eval",
                     "document.querySelectorAll('input:not([type])').forEach((input, index) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, ['Developers chatting over beers at the brewery', '', 'Sunset over the Albany skyline from the rooftop', '', 'A laptop covered in developer stickers', ''][index] ?? ''); input.dispatchEvent(new Event('input', { bubbles: true })); })"
@@ -805,6 +806,81 @@
             "rust_path": "/admin/albums/1/edit",
             "login": "admin",
             "setup": "gallery"
+        },
+        {
+            "slug": "event-lightbox",
+            "title": "Event: photo viewer open",
+            "area": "public",
+            "php_path": null,
+            "rust_path": "/events/autumn-happy-hour",
+            "login": "guest",
+            "steps": [
+                ["eval", "document.querySelector('[data-lightbox]').click()"],
+                [
+                    "eval",
+                    "document.documentElement.style.cssText = 'height: 100vh; overflow: hidden'; document.body.style.cssText = 'height: 100vh; overflow: hidden'"
+                ]
+            ]
+        },
+        {
+            "slug": "post-lightbox",
+            "title": "Post: photo viewer open",
+            "area": "public",
+            "php_path": null,
+            "rust_path": "/posts/debugging-replication-lag",
+            "login": "guest",
+            "setup": "post-photos",
+            "teardown": ["DELETE FROM rust_posts WHERE id = 20"],
+            "steps": [
+                ["eval", "document.querySelector('.post-body img').click()"],
+                [
+                    "eval",
+                    "document.documentElement.style.cssText = 'height: 100vh; overflow: hidden'; document.body.style.cssText = 'height: 100vh; overflow: hidden'"
+                ]
+            ]
+        },
+        {
+            "slug": "admin-photos-create-progress",
+            "title": "Admin: upload photos, uploading",
+            "area": "admin",
+            "php_path": null,
+            "rust_path": "/admin/photos/create",
+            "login": "admin",
+            "steps": [
+                [
+                    "upload",
+                    "input[type=file]",
+                    "{repo}/scripts/screenshots/gallery/happy-hour.jpg",
+                    "{repo}/scripts/screenshots/gallery/rooftop.jpg",
+                    "{repo}/scripts/screenshots/gallery/stickers.jpg"
+                ],
+                ["wait", "2500"],
+                [
+                    "eval",
+                    "document.querySelectorAll('input:not([type])').forEach((input, index) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(input, ['Developers chatting over beers at the brewery', '', 'Sunset over the Albany skyline from the rooftop', '', 'A laptop covered in developer stickers', ''][index] ?? ''); input.dispatchEvent(new Event('input', { bubbles: true })); })"
+                ],
+                [
+                    "eval",
+                    "(() => { let sends = 0; XMLHttpRequest.prototype.send = function (blob) { const fraction = [0.78, 0.42, 1][Math.floor(sends++ / 2)] ?? 0.3; const request = this; setTimeout(() => { if (fraction >= 1) { Object.defineProperty(request, 'status', { value: 200 }); request.onload(); } else { request.upload.onprogress({ loaded: Math.round(blob.size * fraction) }); } }, 200); }; })(); document.querySelector('button[type=submit]').click()"
+                ]
+            ]
+        },
+        {
+            "slug": "admin-photos-create-heic",
+            "title": "Admin: upload photos, a HEIC file",
+            "area": "admin",
+            "php_path": null,
+            "rust_path": "/admin/photos/create",
+            "login": "admin",
+            "steps": [
+                [
+                    "upload",
+                    "input[type=file]",
+                    "{repo}/scripts/screenshots/gallery/IMG_0042.HEIC",
+                    "{repo}/scripts/screenshots/gallery/happy-hour.jpg"
+                ],
+                ["wait", "2500"]
+            ]
         }
     ],
     "fixtures": {
@@ -871,6 +947,9 @@
             "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (13, NULL, NULL, 'gallery/lightning-talk.jpg', 'gallery/thumbs/lightning-talk.jpg', 1200, 800, 'A speaker presenting code to an audience', NULL, NULL, 4, 1, '2026-11-25 10:13:00', '2026-11-25 10:13:00')",
             "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (14, NULL, NULL, 'gallery/rooftop.jpg', 'gallery/thumbs/rooftop.jpg', 1200, 800, 'Attendees mingling on a rooftop at sunset', 'Summer rooftop meetup', '2026-08-20', 5, 1, '2026-11-25 10:14:00', '2026-11-25 10:14:00')",
             "INSERT OR IGNORE INTO rust_gallery_photos (id, album_id, meetup_id, path, thumbnail_path, width, height, alt, caption, taken_on, sort_order, published, created_at, updated_at) VALUES (15, NULL, NULL, 'gallery/group-photo.jpg', 'gallery/thumbs/group-photo.jpg', 1200, 800, 'A group photo outside a brick building', NULL, NULL, 6, 0, '2026-11-25 10:15:00', '2026-11-25 10:15:00')"
+        ],
+        "post-photos": [
+            "INSERT OR IGNORE INTO rust_posts (id, user_id, title, subtitle, slug, body, excerpt, cover_image_path, reading_minutes, status, published_at, hidden_at, created_at, updated_at) VALUES (20, 3, 'Debugging replication lag with three whiteboards', 'What the Postgres deep dive taught us', 'debugging-replication-lag', 'Last month''s deep dive ended with three people at a whiteboard and one stubborn question: why did the replica fall behind?\n\n![Three people sketching the replication setup on a whiteboard](http://127.0.0.1:8102/storage/posts/3/whiteboard.jpg)\n\nThe short answer was a long-running transaction on the primary that held back cleanup. The long answer took the rest of the evening.\n\n## What we measured\n\n![A speaker walking through a query plan on a projector](http://127.0.0.1:8102/storage/posts/3/lightning-talk.jpg)\n\nEach lightning talk got five minutes and one slide of `EXPLAIN` output.\n\n![Hands reaching for pizza slices beside open laptops](http://127.0.0.1:8102/storage/posts/3/pizza.jpg)\n\nNobody found a smoking gun on an empty stomach, so the pizza arrived and the graphs got clearer.', 'Last month''s deep dive ended with three people at a whiteboard and one stubborn question.', NULL, 2, 'published', '2026-12-01 09:00:00', NULL, '2026-12-01 08:30:00', '2026-12-01 09:00:00')"
         ]
     }
 }

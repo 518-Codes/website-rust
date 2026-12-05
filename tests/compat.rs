@@ -69,6 +69,7 @@ const ADDITIVE_MIGRATIONS: &[&str] = &[
     "2026_12_04_000002_create_rust_queue_tables",
     "2026_12_05_000000_create_rust_posts_tables",
     "2026_12_05_000001_create_rust_gallery_tables",
+    "2026_12_05_000002_create_rust_pending_uploads_table",
 ];
 
 fn compat_app() -> Application {

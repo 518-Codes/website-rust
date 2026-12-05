@@ -8,6 +8,7 @@ pub mod dashboard;
 pub mod meetups;
 pub mod photo_moves;
 pub mod photo_publications;
+pub mod photo_uploads;
 pub mod photos;
 pub mod posts;
 pub mod reports;

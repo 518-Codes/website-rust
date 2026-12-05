@@ -1,5 +1,6 @@
 // JSON requests from the post editor. They send the CSRF token from the root view's meta tag, read
 // each time because it changes when the member logs in again.
+import { prepareImage, putFile, type UploadTarget } from '../uploads';
 
 export class ApiError extends Error {
     constructor(
@@ -44,8 +45,11 @@ export async function api<T>(method: 'POST' | 'PUT' | 'DELETE', url: string, bod
 
 export type UploadedImage = { path: string; url: string };
 
-export function uploadImage(file: File): Promise<UploadedImage> {
-    const form = new FormData();
-    form.append('image', file);
-    return api<UploadedImage>('POST', '/posts/images', form);
+/** Shrinks the image in the browser, sends it to the bucket with a URL the app signed, and has the app check it. */
+export async function uploadImage(file: File): Promise<UploadedImage> {
+    const image = await prepareImage(file, { maxWidth: 2400, keepTransparency: true });
+    const target = await api<UploadTarget>('POST', '/posts/image-uploads', { content_type: image.contentType });
+    await putFile(target, image.blob);
+
+    return api<UploadedImage>('POST', '/posts/images', { path: target.path });
 }

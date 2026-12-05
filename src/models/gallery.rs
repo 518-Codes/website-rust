@@ -4,7 +4,6 @@ use laravel::prelude::*;
 use laravel::time::civil;
 
 use super::{LocalDateTime, Meetup};
-use crate::services::images;
 
 /// A set of gallery photos, usually from one meetup. Deleting an album keeps its photos.
 #[model(table = "rust_gallery_albums")]
@@ -47,7 +46,8 @@ impl GalleryAlbum {
 }
 
 /// A photo in the public gallery. Its files live on the `public` disk (the bucket on Cloud) under
-/// `gallery/`: the photo itself, and a smaller thumbnail for the grid.
+/// `gallery/`: the photo itself, and a smaller thumbnail for the grid. The browser shrinks both and
+/// strips their metadata before uploading them straight to the bucket.
 #[model(table = "rust_gallery_photos")]
 pub struct GalleryPhoto {
     pub id: u64,
@@ -75,50 +75,14 @@ pub struct GalleryPhoto {
     pub meetup: BelongsTo<Option<Meetup>>,
 }
 
-/// The files of a photo just stored.
-pub struct StoredPhoto {
-    pub path: String,
-    pub thumbnail_path: String,
-    pub width: u32,
-    pub height: u32,
-}
-
 impl GalleryPhoto {
     pub const DISK: &'static str = "public";
     pub const DIRECTORY: &'static str = "gallery";
-
-    const MAX_WIDTH: u32 = 2400;
-    const THUMBNAIL_WIDTH: u32 = 640;
 
     /// Photos anyone may see: published, and in a published album if they're in one.
     pub fn is_visible() -> Condition {
         GalleryPhoto::published.eq(true)
             & (GalleryPhoto::album_id.is_null() | GalleryPhoto::album.exists_where(GalleryAlbum::is_visible()))
-    }
-
-    /// Stores an upload, decoded and encoded again so it has no metadata, with its thumbnail.
-    /// `None` when the bytes aren't an image the server can read.
-    pub async fn store_files(bytes: &[u8]) -> laravel::Result<Option<StoredPhoto>> {
-        let Some(mut encoded) = images::reencode_all(bytes, &[Self::MAX_WIDTH, Self::THUMBNAIL_WIDTH]) else {
-            return Ok(None);
-        };
-        let (Some(thumbnail), Some(photo)) = (encoded.pop(), encoded.pop()) else {
-            return Ok(None);
-        };
-
-        let name = laravel::str::random(32).to_lowercase();
-        let path = format!("{}/{name}.{}", Self::DIRECTORY, photo.extension);
-        let thumbnail_path = format!("{}/thumbs/{name}.{}", Self::DIRECTORY, thumbnail.extension);
-        let disk = laravel::storage::disk(Self::DISK)?;
-        disk.put(&path, photo.bytes).await?;
-        disk.put(&thumbnail_path, thumbnail.bytes).await?;
-
-        Ok(Some(StoredPhoto {
-            path,
-            thumbnail_path,
-            width: photo.width,
-            height: photo.height,
-        }))
     }
 
     /// Deletes the row, then its files.

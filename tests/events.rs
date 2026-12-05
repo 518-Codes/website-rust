@@ -377,3 +377,24 @@ async fn the_calendar_file_matches_the_php_apps(app: Application) -> laravel::Re
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_event_with_photos_opens_them_in_the_viewer(app: Application) -> laravel::Result<()> {
+    let meetup = Meetup::factory().create().await?;
+    app.get(format!("/events/{}", meetup.slug))
+        .await
+        .assert_ok()
+        .assert_dont_see_html(r#"id="lightbox""#);
+
+    create!(meetup.images() { path: "meetup-images/bar.jpg", alt: Some("The bar".to_owned()), order: 0u32 }).await?;
+    create!(meetup.images() { path: "meetup-images/room.jpg", order: 1u32 }).await?;
+
+    app.get(format!("/events/{}", meetup.slug))
+        .await
+        .assert_see_html(r#"id="lightbox""#)
+        .assert_see_html(r#"id="lb-fullscreen""#)
+        .assert_see_html(r#"href="/storage/meetup-images/bar.jpg" data-lightbox data-alt="The bar""#)
+        .assert_see_html(r#"href="/storage/meetup-images/room.jpg" data-lightbox"#);
+
+    Ok(())
+}
