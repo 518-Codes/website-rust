@@ -10,6 +10,7 @@ use laravel::prelude::*;
 use laravel::validation::Validate;
 use serde::{Deserialize, Serialize};
 
+use crate::http::handlers::email_verifications;
 use crate::models::{Meetup, MeetupStatus, Rsvp, User};
 
 const GREETING: &str = "518.codes terminal v1.0.0 — type `help` to get started";
@@ -556,6 +557,7 @@ impl Terminal {
         })
         .await?;
         self.auth.login(&user).await?;
+        email_verifications::send_link(&user).await?;
         self.say("success", format!("✓ Account created! Welcome, {username}."));
         self.say("dim", "redirecting to profile...");
         self.redirect_to = Some(format!("/members/{username}/edit"));

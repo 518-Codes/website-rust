@@ -6,7 +6,9 @@ use laravel::mail::Address;
 use laravel::notification;
 use laravel::notification::ReceivesMail;
 
-use crate::mail::{EventDetails, MeetupAnnouncementEmail, MeetupReminderEmail, RsvpConfirmationEmail};
+use crate::mail::{
+    EventDetails, MeetupAnnouncementEmail, MeetupReminderEmail, PostCommentEmail, RsvpConfirmationEmail,
+};
 use crate::models::{Meetup, Rsvp, User};
 
 /// Someone with only an email address, such as a guest's RSVP.
@@ -76,5 +78,17 @@ impl MeetupReminder {
             event: EventDetails::new(&self.meetup),
             timing: self.timing.clone(),
         }
+    }
+}
+
+/// A new comment on the member's post, or a reply to their comment.
+pub struct PostCommented {
+    pub email: PostCommentEmail,
+}
+
+#[notification]
+impl PostCommented {
+    fn mail(&self, _user: &User) -> PostCommentEmail {
+        self.email.clone()
     }
 }

@@ -1,0 +1,358 @@
+/* Rendered Markdown in posts and comments, on the article page and in the editor's preview. The
+   server writes the HTML (src/markdown.rs): highlighted code is `<span class="hl-...">` tokens,
+   named after the TextMate scopes syntect gives them. */
+
+.post-body {
+    font-family: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    font-size: 18px;
+    line-height: 1.75;
+    color: #e6ffe6;
+    overflow-wrap: break-word;
+}
+.post-body > :first-child {
+    margin-top: 0;
+}
+.post-body p,
+.post-body ul,
+.post-body ol,
+.post-body blockquote,
+.post-body table,
+.post-body pre {
+    margin: 0 0 1.4em;
+}
+.post-body h2,
+.post-body h3,
+.post-body h4,
+.post-body h5,
+.post-body h6 {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    margin: 2em 0 0.7em;
+    scroll-margin-top: 24px;
+    position: relative;
+}
+.post-body h2 {
+    font-size: 26px;
+    font-weight: 800;
+}
+.post-body h3 {
+    font-size: 20px;
+    font-weight: 700;
+}
+.post-body h4,
+.post-body h5,
+.post-body h6 {
+    font-size: 16px;
+    font-weight: 700;
+}
+.post-body h2 .anchor,
+.post-body h3 .anchor,
+.post-body h4 .anchor {
+    margin-left: 8px;
+    text-decoration: none;
+    opacity: 0;
+}
+.post-body h2 .anchor::after,
+.post-body h3 .anchor::after,
+.post-body h4 .anchor::after {
+    content: '#';
+    color: #5a6e5c;
+}
+.post-body h2:hover .anchor,
+.post-body h3:hover .anchor,
+.post-body h4:hover .anchor {
+    opacity: 1;
+}
+.post-body a {
+    color: #5efc8d;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+.post-body a:hover {
+    background: #5efc8d;
+    color: #0b0f0b;
+    text-decoration: none;
+}
+.post-body a.anchor:hover {
+    background: transparent;
+}
+.post-body strong {
+    color: #fff;
+}
+.post-body ul,
+.post-body ol {
+    padding-left: 1.4em;
+}
+.post-body ul {
+    list-style: disc;
+}
+.post-body ol {
+    list-style: decimal;
+}
+.post-body ul[data-type='taskList'] {
+    list-style: none;
+    padding-left: 0.2em;
+}
+/* A checkbox replaces its own item's bullet; the list's other items keep theirs. */
+.post-body li:has(> input[type='checkbox']) {
+    list-style: none;
+    margin-left: -1.2em;
+}
+.post-body li {
+    margin: 0.3em 0;
+}
+.post-body li > input[type='checkbox'] {
+    margin-right: 8px;
+    accent-color: #5efc8d;
+}
+.post-body blockquote {
+    border-left: 3px solid #5efc8d;
+    padding: 0.2em 0 0.2em 1.1em;
+    color: #9ab89c;
+    font-style: italic;
+}
+.post-body hr {
+    border: 0;
+    border-top: 1px dashed #2a3a2a;
+    margin: 2.4em 0;
+}
+.post-body img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+    border: 2px solid #e6ffe6;
+}
+.post-body table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 15px;
+    display: block;
+    overflow-x: auto;
+}
+.post-body th,
+.post-body td {
+    border: 1px solid #2a3a2a;
+    padding: 8px 12px;
+    text-align: left;
+}
+.post-body th {
+    background: #121812;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 13px;
+}
+.post-body code {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.85em;
+    background: #1a211a;
+    border: 1px solid #2a3a2a;
+    padding: 1px 5px;
+}
+.post-body pre {
+    position: relative;
+    background: #070a07;
+    border: 2px solid #2a3a2a;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-size: 14px;
+    line-height: 1.6;
+}
+.post-body pre code {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: inherit;
+    color: #e6ffe6;
+}
+
+.code-copy {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: #121812;
+    color: #9ab89c;
+    border: 1px solid #2a3a2a;
+    padding: 3px 8px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 120ms;
+}
+.post-body pre:hover .code-copy,
+.code-copy:focus-visible,
+.code-copy.copied {
+    opacity: 1;
+}
+.code-copy:hover {
+    color: #0b0f0b;
+    background: #5efc8d;
+    border-color: #5efc8d;
+}
+.code-copy.copied {
+    color: #5efc8d;
+}
+@media (hover: none) {
+    .code-copy {
+        opacity: 1;
+    }
+}
+
+/* Comments are smaller and plainer than articles. */
+.post-body.is-comment {
+    font-size: 16px;
+    line-height: 1.65;
+}
+.post-body.is-comment h4,
+.post-body.is-comment h5,
+.post-body.is-comment h6 {
+    margin-top: 1em;
+}
+.post-body.is-comment pre {
+    font-size: 13px;
+}
+
+/* Syntax highlighting, in the site's terminal palette. */
+.hl-comment,
+.hl-punctuation.hl-definition.hl-comment {
+    color: #5a6e5c;
+    font-style: italic;
+}
+.hl-string,
+.hl-string .hl-punctuation {
+    color: #ffb627;
+}
+.hl-constant.hl-numeric,
+.hl-constant.hl-language,
+.hl-constant.hl-character {
+    color: #ff3daa;
+}
+.hl-keyword,
+.hl-storage {
+    color: #5efc8d;
+}
+.hl-storage.hl-type,
+.hl-support.hl-type,
+.hl-entity.hl-name.hl-type,
+.hl-entity.hl-name.hl-class {
+    color: #5ee2fc;
+}
+.hl-entity.hl-name.hl-function,
+.hl-support.hl-function,
+.hl-support.hl-macro,
+.hl-variable.hl-function {
+    color: #b8ff9a;
+}
+.hl-entity.hl-name.hl-tag {
+    color: #5efc8d;
+}
+.hl-entity.hl-other.hl-attribute-name {
+    color: #5ee2fc;
+}
+.hl-variable.hl-parameter {
+    color: #ffd27a;
+}
+.hl-keyword.hl-operator {
+    color: #9ab89c;
+}
+.hl-markup.hl-heading {
+    color: #5efc8d;
+    font-weight: 700;
+}
+.hl-markup.hl-inserted {
+    color: #5efc8d;
+}
+.hl-markup.hl-deleted {
+    color: #ff3daa;
+}
+.hl-invalid {
+    color: #ff3daa;
+    text-decoration: underline wavy;
+}
+
+/* The same palette for lowlight's (highlight.js) classes, in the editor's rich mode. */
+.hljs-comment,
+.hljs-quote {
+    color: #5a6e5c;
+    font-style: italic;
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-template-string {
+    color: #ffb627;
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol {
+    color: #ff3daa;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-meta .hljs-keyword {
+    color: #5efc8d;
+}
+.hljs-type,
+.hljs-built_in,
+.hljs-class .hljs-title,
+.hljs-title.class_ {
+    color: #5ee2fc;
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-function .hljs-title {
+    color: #b8ff9a;
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-params {
+    color: #ffd27a;
+}
+.hljs-name,
+.hljs-tag {
+    color: #5efc8d;
+}
+.hljs-addition {
+    color: #5efc8d;
+}
+.hljs-deletion {
+    color: #ff3daa;
+}
+
+/* The rich editor's writing surface. */
+.post-editor-surface {
+    min-height: 55vh;
+    outline: none;
+    padding-bottom: 4em;
+}
+.post-editor-surface p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: #5a6e5c;
+}
+.post-editor-surface img.ProseMirror-selectednode {
+    outline: 3px solid #5efc8d;
+}
+.post-editor-surface ul[data-type='taskList'] li {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+}
+.post-editor-surface ul[data-type='taskList'] li > label {
+    flex: none;
+}
+.post-editor-surface ul[data-type='taskList'] li > div {
+    flex: 1;
+}
+.post-editor-surface ul[data-type='taskList'] input {
+    accent-color: #5efc8d;
+}
+.post-editor-surface .tableWrapper {
+    overflow-x: auto;
+}

@@ -1,0 +1,13 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+{% import "mail.macros" as lines %}
+
+{% block content %}
+{{ lines.heading("Hey " ~ name ~ "!") }}
+{% call lines.line() %}Confirm your email address to write posts and comments on 518.codes.{% endcall %}
+{{ mail.button("Verify Email", url) }}
+{% call lines.line() %}The link works for {{ minutes }} minutes. If you didn't create an account, you can ignore this email.{% endcall %}
+{{ lines.regards() }}
+{% endblock %}
+
+{% block subcopy %}{% call mail.subcopy() %}{{ lines.trouble("Verify Email", url) }}{% endcall %}{% endblock %}

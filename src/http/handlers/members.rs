@@ -15,8 +15,9 @@ use laravel::view::View;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::http::handlers::posts::PostCard;
 use crate::models::{
-    Experience, Meetup, NotificationPreferences, PersonalAccessToken, Project, Rsvp, Skill, User, UserPolicy,
+    Experience, Meetup, NotificationPreferences, PersonalAccessToken, Post, Project, Rsvp, Skill, User, UserPolicy,
 };
 
 /// A member as the directory shows them.
@@ -72,13 +73,33 @@ pub async fn show(auth: Auth<User>, mut member: User) -> laravel::Result<View> {
 
     let is_owner = auth.user().await?.is_some_and(|user| user.id == member.id);
     let attended = attended_meetups(&member).await?;
+    let posts = member_posts(&member, is_owner).await?;
     let avatar_url = member.avatar_url().await?;
     let title = format!("{} · 518.codes", member.name);
 
     Ok(view(
         "members.show",
-        data! { title, initials => member.initials(), member, is_owner, attended, avatar_url },
+        data! { title, initials => member.initials(), member, is_owner, attended, posts, avatar_url },
     ))
+}
+
+/// The member's published posts, newest first. The member sees their drafts and hidden posts too.
+async fn member_posts(member: &User, is_owner: bool) -> laravel::Result<Vec<PostCard>> {
+    let posts = member
+        .posts()
+        .when(!is_owner, |query| query.filter(Post::is_visible()))
+        .with(Post::tags)
+        .with_count(Post::comments)
+        .order_by(Post::published_at.desc())
+        .order_by(Post::updated_at.desc())
+        .get()
+        .await?;
+
+    let mut cards = Vec::with_capacity(posts.len());
+    for post in &posts {
+        cards.push(PostCard::new(post, post.comments.count()).await?);
+    }
+    Ok(cards)
 }
 
 /// The published meetups the member RSVPed to, in the order they RSVPed.
@@ -161,6 +182,11 @@ pub async fn edit(auth: Authenticated<User>, mut member: User, request: Request)
     } else {
         stored
     };
+    let comment_emails = if restoring {
+        request.old::<String>("pref_post_comments").is_some()
+    } else {
+        member.wants_comment_emails().await?
+    };
 
     Ok(view(
         "members.edit",
@@ -174,6 +200,7 @@ pub async fn edit(auth: Authenticated<User>, mut member: User, request: Request)
             projects,
             tokens,
             preferences,
+            comment_emails,
         },
     ))
 }
@@ -229,6 +256,8 @@ pub struct UpdateProfile {
     #[serde(default)]
     #[validate(each(one_of("24h", "1h")))]
     pref_reminder_timing: Vec<String>,
+    #[serde(default)]
+    pref_post_comments: bool,
 }
 
 #[laravel::input]
@@ -286,6 +315,7 @@ pub async fn update(mut member: User, Valid(form): Valid<UpdateProfile>) -> lara
         }),
     })
     .await?;
+    member.set_comment_emails(form.pref_post_comments).await?;
 
     let mut skill_ids = form.skill_ids;
     for name in form.new_skills {

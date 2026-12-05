@@ -191,6 +191,14 @@
 
                     <div class="edit-field">
                         <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                            <input type="checkbox" name="pref_post_comments"{% if comment_emails %} checked{% endif %}>
+                            <span class="edit-label" style="text-transform:none; letter-spacing:0;">Comments on my posts</span>
+                        </label>
+                        <div style="font-size:11px; color:var(--fg-mute); margin-top:2px;">Email me when someone comments on my post or replies to my comment.</div>
+                    </div>
+
+                    <div class="edit-field">
+                        <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
                             <input type="checkbox" name="pref_reminders_enabled" id="pref-reminders-enabled"{% if preferences.reminders_enabled %} checked{% endif %}>
                             <span class="edit-label" style="text-transform:none; letter-spacing:0;">Reminders</span>
                         </label>

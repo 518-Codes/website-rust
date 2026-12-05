@@ -1,6 +1,7 @@
 /* The public site's stylesheet, ported from the PHP app's resources/css/app.css. Most of the
    site's look lives in the layout's <style> block, as it did in the Blade layout. */
 @import 'tailwindcss';
+@import './post-content.css';
 
 @source '../views';
 

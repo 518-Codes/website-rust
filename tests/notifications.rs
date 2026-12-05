@@ -3,7 +3,7 @@
 //! MailWhatToExpectTest, PreviewMailCommandTest). Mail and Discord never leave the test: `mail::fake`
 //! records the email and `client::fake` the Discord posts.
 
-use app::mail::{EventDetails, MeetupAnnouncementEmail, MeetupReminderEmail, RsvpConfirmationEmail};
+use app::mail::{EventDetails, MeetupAnnouncementEmail, MeetupReminderEmail, PostCommentEmail, RsvpConfirmationEmail};
 use app::models::{LocalDateTime, Meetup, MeetupStatus, NotificationPreferences, Rsvp, User};
 use laravel::http::client::{self, HttpFake};
 use laravel::mail;
@@ -798,7 +798,7 @@ async fn the_time_range_ends_at_the_end_time_and_is_one_time_without_one(_app: A
 // PreviewMailCommandTest
 
 #[laravel::test]
-async fn previewing_all_sends_the_four_emails_to_the_first_member(app: Application) -> laravel::Result<()> {
+async fn previewing_all_sends_every_email_to_the_first_member(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     Meetup::factory().create().await?;
     let mail = mail::fake();
@@ -809,6 +809,7 @@ async fn previewing_all_sends_the_four_emails_to_the_first_member(app: Applicati
     mail.assert_sent_where::<MeetupAnnouncementEmail>(|sent| sent.has_to(&user.email));
     mail.assert_sent_where::<MeetupReminderEmail>(|sent| sent.has_to(&user.email) && sent.mailable().timing == "24h");
     mail.assert_sent_where::<MeetupReminderEmail>(|sent| sent.has_to(&user.email) && sent.mailable().timing == "1h");
+    mail.assert_sent_where::<PostCommentEmail>(|sent| sent.has_to(&user.email));
 
     Ok(())
 }

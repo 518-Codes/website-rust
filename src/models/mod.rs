@@ -4,6 +4,7 @@
 mod local_time;
 mod meetup;
 mod personal_access_token;
+mod post;
 mod profile;
 mod rsvp;
 mod tag;
@@ -12,6 +13,10 @@ mod user;
 pub use local_time::{LocalDateTime, TIMEZONE, zone};
 pub use meetup::{Meetup, MeetupFactory, MeetupScheduleItem, MeetupStatus};
 pub use personal_access_token::{PersonalAccessToken, Tokenable};
+pub use post::{
+    CommentEmailOptOut, Post, PostComment, PostCommentFactory, PostCommentPolicy, PostFactory, PostPolicy,
+    PostReaction, PostStatus, PostTag, ReactionKind, Report, ReportReason, ReportableType, Resolution,
+};
 pub use profile::{Experience, Project, Skill};
 pub use rsvp::Rsvp;
 pub use tag::{Image, Imageable, Tag};

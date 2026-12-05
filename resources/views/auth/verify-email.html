@@ -1,0 +1,21 @@
+{% extends "layouts.app" %}
+
+{% block content %}
+<div style="max-width: 640px; margin: 64px auto 0; padding: 0 32px;">
+    <div style="border: 2px solid var(--fg); box-shadow: var(--shadow-2);">
+        <div style="background: var(--fg); color: var(--bg); padding: 6px 12px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700;">// verify your email</div>
+        <div style="padding: 24px;">
+            <h1 style="font-size: 28px; margin: 0 0 12px; font-weight: 800;">Check your inbox</h1>
+            <p style="color: var(--fg-dim); margin: 0 0 20px;">
+                Writing posts and comments needs a verified email. We'll send a link to
+                <strong style="color: var(--fg);">{{ email }}</strong>. It works for an hour.
+            </p>
+            {% if status %}<p role="status" style="color: var(--accent); margin: 0 0 20px;">✓ {{ status }}</p>{% endif %}
+            <form method="POST" action="/verify-email" style="margin: 0;">
+                {{ csrf_field() }}
+                <button type="submit" class="btn btn-primary" style="font-size: 12px; letter-spacing: 0.12em;">SEND THE LINK →</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

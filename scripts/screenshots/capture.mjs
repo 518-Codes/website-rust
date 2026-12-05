@@ -11,7 +11,9 @@
 // login share one browser session per site and login, which logs in once through that site's
 // own login code with the fixture's credentials.
 // A page's optional `setup` and `teardown` are SQL run on that site's SQLite database before and after
-// its shots, for a state the fixture doesn't have, such as an avatar whose file is missing.
+// its shots, for a state the fixture doesn't have, such as an avatar whose file is missing. A
+// `setup` may name a list in the manifest's `fixtures` instead, for data several pages share, such as
+// the forum's posts (the `rust_*` tables exist only on the Rust site, so those pages have no `php_path`).
 // A page's optional `viewports` limits it to some of the manifest's viewports, such as
 // ["mobile"] for the admin panel's sidebar drawer.
 import { execFileSync } from 'node:child_process';
@@ -49,7 +51,9 @@ function browser(session, ...args) {
     });
 }
 
+/** Runs a page's `setup` or `teardown`: a list of statements, or the name of a list in the manifest's `fixtures`. */
 function sql(database, statements = []) {
+    if (typeof statements === 'string') statements = manifest.fixtures[statements];
     for (const statement of statements) execFileSync('sqlite3', [database, statement]);
 }
 

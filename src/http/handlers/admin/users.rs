@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use super::table::TableQuery;
-use crate::models::{AdminPolicy, User};
+use crate::models::{AdminPolicy, LocalDateTime, User};
 
 #[derive(Serialize)]
 struct UserRow {
@@ -15,11 +15,13 @@ struct UserRow {
     email: String,
     username: Option<String>,
     is_admin: bool,
+    email_verified: bool,
 }
 
 impl From<User> for UserRow {
     fn from(user: User) -> Self {
         Self {
+            email_verified: user.has_verified_email(),
             id: user.id,
             name: user.name,
             email: user.email,
@@ -65,10 +67,24 @@ pub struct UserForm {
     username: Option<String>,
     #[serde(default)]
     is_admin: bool,
+    /// Only members with a verified email may write posts and comments. Turning it on keeps the
+    /// original verification time.
+    #[serde(default)]
+    #[fill(skip)]
+    email_verified: bool,
 }
 
 pub async fn update(mut user: User, Valid(form): Valid<UserForm>) -> laravel::Result<Redirect> {
-    update!(user { ..form }).await?;
+    let email_verified_at = match (form.email_verified, user.email_verified_at) {
+        (false, _) => None,
+        (true, Some(at)) => Some(at),
+        (true, None) => Some(LocalDateTime::now()),
+    };
+    update!(user {
+        email_verified_at,
+        ..&form
+    })
+    .await?;
 
     inertia::flash("toast", "Saved")?;
     Ok(redirect!(edit, &user))

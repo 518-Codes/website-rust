@@ -53,6 +53,9 @@ const ADMIN_PAGES: &[&str] = &[
     "/admin/tags/1/edit",
     "/admin/users",
     "/admin/users/2/edit",
+    "/admin/reports",
+    "/admin/posts",
+    "/admin/comments",
 ];
 
 /// Rust migrations with no PHP counterpart. Each only creates `rust_*` tables.
@@ -60,6 +63,7 @@ const ADDITIVE_MIGRATIONS: &[&str] = &[
     "2026_12_04_000000_create_rust_sessions_table",
     "2026_12_04_000001_create_rust_cache_tables",
     "2026_12_04_000002_create_rust_queue_tables",
+    "2026_12_05_000000_create_rust_posts_tables",
 ];
 
 fn compat_app() -> Application {
@@ -102,6 +106,19 @@ async fn migrate_leaves_the_php_schema_and_data_alone(app: Application) -> larav
     if !has_fixture() {
         return Ok(());
     }
+    migrate_once(&app).await
+}
+
+/// The first test that needs the Rust app's tables runs the migration, with every check above;
+/// the others wait for it. Without this the admin pages test could migrate before the migrate test
+/// took its snapshot of the PHP-only database.
+async fn migrate_once(app: &Application) -> laravel::Result<()> {
+    static MIGRATED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
+    MIGRATED.get_or_try_init(|| check_migrate(app)).await?;
+    Ok(())
+}
+
+async fn check_migrate(app: &Application) -> laravel::Result<()> {
     let schema = php_schema().await?;
     let counts = row_counts().await?;
     let ran_by_php = ran().await?;
@@ -237,6 +254,8 @@ async fn only_admins_open_the_admin_panel(app: Application) -> laravel::Result<(
         .post("/login")
         .form([("email", MEMBER.0), ("password", MEMBER.1)])
         .await;
+    // The posts and reports screens read the forum's tables, which only the Rust app creates...
+    migrate_once(&app).await?;
 
     for page in ADMIN_PAGES {
         app.get(page).with_cookies_from(&admin).await.assert_ok();
@@ -832,6 +851,9 @@ async fn the_members_code_writes_what_php_reads(app: Application) -> laravel::Re
     if !has_fixture() {
         return Ok(());
     }
+    // The profile editor saves the comment-email preference in a `rust_*` table, which the deploy's
+    // `migrate` creates before the Rust app serves a request.
+    app.command("migrate --force").await.assert_successful();
 
     // Registering keeps the email's case and writes a $2y$ cost-12 hash.
     let registered = app

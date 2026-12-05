@@ -5,7 +5,10 @@ import {
     ArrowLeftStartOnRectangleIcon,
     Bars3Icon,
     CalendarDaysIcon as CalendarDaysOutline,
+    ChatBubbleLeftRightIcon as ChatBubbleLeftRightOutline,
     CheckCircleIcon,
+    DocumentTextIcon as DocumentTextOutline,
+    FlagIcon as FlagOutline,
     HomeIcon as HomeOutline,
     RectangleStackIcon as RectangleStackOutline,
     TagIcon as TagOutline,
@@ -15,6 +18,9 @@ import {
 } from '@heroicons/react/24/outline';
 import {
     CalendarDaysIcon,
+    ChatBubbleLeftRightIcon,
+    DocumentTextIcon,
+    FlagIcon,
     HomeIcon,
     RectangleStackIcon,
     TagIcon,
@@ -33,6 +39,14 @@ const navigation: { label: string; href: string; icon: Icon; activeIcon: Icon }[
     { label: 'Skills', href: '/admin/skills', icon: TagOutline, activeIcon: TagIcon },
     { label: 'Tags', href: '/admin/tags', icon: RectangleStackOutline, activeIcon: RectangleStackIcon },
     { label: 'Users', href: '/admin/users', icon: UsersOutline, activeIcon: UsersIcon },
+    { label: 'Reports', href: '/admin/reports', icon: FlagOutline, activeIcon: FlagIcon },
+    { label: 'Posts', href: '/admin/posts', icon: DocumentTextOutline, activeIcon: DocumentTextIcon },
+    {
+        label: 'Comments',
+        href: '/admin/comments',
+        icon: ChatBubbleLeftRightOutline,
+        activeIcon: ChatBubbleLeftRightIcon,
+    },
 ];
 
 /** Filament's avatar: the initials of the first two words of the name. */

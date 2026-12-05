@@ -89,6 +89,7 @@ desktop (1440×900) and mobile (390×844), full page.
 - `docs/screenshots/manifest.json` lists every page: `slug`, `title`, `area`, `php_path`, `rust_path`
   (null until the page is built), and `login` (`guest`, `member`, or `admin`). `setup` and `teardown` are SQL
   statements run on each site's SQLite database around the page's shots, for a state the fixture lacks.
+  A `setup` may instead name a list under the manifest's `fixtures`, such as `posts`, the forum's seed.
 - When you build a page, set its `rust_path`, then run `scripts/screenshots/capture.sh --shots after <slug> ...`.
   The script builds a fresh SQLite fixture with the PHP app, serves it with both sites, and saves
   `docs/screenshots/<slug>/{before,after}-{desktop,mobile}.png` (each under 500 KB).

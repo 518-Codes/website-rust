@@ -121,3 +121,60 @@ impl Mailable for MeetupReminderEmail {
             .view(view("mail.meetup-reminder", data! { event => self.event, when })))
     }
 }
+
+/// The link that confirms a member's email address, which writing posts and comments needs.
+#[derive(Clone, Debug)]
+pub struct VerifyEmail {
+    pub name: String,
+    pub url: String,
+    pub minutes: i64,
+}
+
+impl Mailable for VerifyEmail {
+    fn build(&self) -> laravel::Result<Message> {
+        Ok(Message::new().subject("Verify your email address").view(view(
+            "mail.verify-email",
+            data! { name => self.name, url => self.url, minutes => self.minutes },
+        )))
+    }
+}
+
+/// Tells a post's author about a new comment, or a comment's author about a reply to it.
+#[derive(Clone, Debug, Serialize)]
+pub struct PostCommentEmail {
+    pub commenter: String,
+    pub post_title: String,
+    /// The comment as plain text, cut short.
+    pub excerpt: String,
+    pub is_reply: bool,
+    pub url: String,
+    pub preferences_url: String,
+}
+
+impl PostCommentEmail {
+    /// The email `mail:preview` sends.
+    pub fn sample() -> Self {
+        Self {
+            commenter: "Grace Hopper".into(),
+            post_title: "Shipping a Rust web app on Laravel Cloud".into(),
+            excerpt: "Great write-up! How long did the first cold build take on Cloud?".into(),
+            is_reply: false,
+            url: url::to("/posts/shipping-a-rust-web-app-on-laravel-cloud#comments"),
+            preferences_url: url::to("/members"),
+        }
+    }
+}
+
+impl Mailable for PostCommentEmail {
+    fn build(&self) -> laravel::Result<Message> {
+        let subject = if self.is_reply {
+            format!("{} replied to your comment on \"{}\"", self.commenter, self.post_title)
+        } else {
+            format!("{} commented on \"{}\"", self.commenter, self.post_title)
+        };
+
+        Ok(Message::new()
+            .subject(subject)
+            .view(view("mail.post-comment", data! { comment => self })))
+    }
+}

@@ -42,6 +42,10 @@
         .attended-item:last-child { border-bottom: none; }
         .attended-item a { color: var(--accent); text-decoration: none; }
         .attended-item a:hover { background: var(--accent); color: var(--bg); }
+        .profile-post { display: block; border: 2px solid var(--fg); padding: 14px; margin-bottom: 12px; color: inherit; text-decoration: none; }
+        .profile-post:hover { background: var(--surface); color: inherit; border-color: var(--accent); }
+        .profile-post-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+        .profile-post-meta { font-size: 11px; color: var(--fg-mute); letter-spacing: 0.04em; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
         @media (max-width: 900px) { .profile-layout { grid-template-columns: 1fr; } }
 {% endblock %}
 
@@ -117,6 +121,24 @@
                             {% endif %}
                         </div>
                     {% endfor %}
+                {% endif %}
+                {% if posts or is_owner %}
+                    <div class="profile-section-title">// posts</div>
+                    {% for post in posts %}
+                        <a class="profile-post" href="{% if post.is_draft %}/posts/{{ post.id }}/edit{% else %}/posts/{{ post.slug }}{% endif %}">
+                            <div class="profile-post-title">{{ post.title }}</div>
+                            <div class="profile-post-meta">
+                                {% if post.is_draft %}<span class="chip chip-amber">DRAFT</span>{% endif %}
+                                {% if post.is_hidden %}<span class="chip chip-magenta">HIDDEN</span>{% endif %}
+                                {% if post.published %}<span>{{ post.published }}</span>{% endif %}
+                                <span>{{ post.reading_minutes }} min read</span>
+                                <span>{{ post.comment_count }} comment{% if post.comment_count != 1 %}s{% endif %}</span>
+                            </div>
+                        </a>
+                    {% endfor %}
+                    {% if is_owner %}
+                        <a href="/posts/new" class="btn btn-ghost" style="font-size: 12px;">+ write a post</a>
+                    {% endif %}
                 {% endif %}
             </main>
 
