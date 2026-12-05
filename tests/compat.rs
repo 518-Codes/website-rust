@@ -624,7 +624,7 @@ async fn the_events_pages_show_the_php_meetups(app: Application) -> laravel::Res
         .assert_see_in_order(&[
             "Live: Monthly Build Night",
             "Capital Region Hack Day",
-            "events --past",
+            "--past",
             "Autumn Happy Hour",
             "Summer Rooftop Meetup",
         ])

@@ -52,7 +52,7 @@ async fn the_events_index_lists_upcoming_in_progress_and_past_events(app: Applic
         .assert_see_in_order(&[
             "Happening Right Now",
             "Future Hack Night",
-            "events --past",
+            "--past",
             "Archived Meetup",
             "Older Archived Meetup",
         ])

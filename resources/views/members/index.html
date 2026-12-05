@@ -3,7 +3,7 @@
 {% block styles %}
         .members-page { max-width: 1200px; margin: 0 auto; padding: 40px 32px; }
         .members-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 32px; border-bottom: 2px solid var(--fg); padding-bottom: 24px; }
-        .members-header h1 { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+        .members-header h1 { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; margin: 0; line-height: 1; }
         .members-search {
             padding: 8px 12px; border: 2px solid var(--fg); background: var(--bg);
             color: var(--fg); font-family: var(--font-mono); font-size: 13px; outline: none; width: 260px;
@@ -32,7 +32,7 @@
 <div>
     <div class="members-page">
         <div class="members-header">
-            <h1><span style="color: var(--accent);">›</span> members</h1>
+            <h1><span style="color: var(--accent);">$</span> members <span class="flag">--all</span></h1>
             <form method="GET" action="/members" id="members-search-form" style="margin: 0;">
                 <input
                     class="members-search"
