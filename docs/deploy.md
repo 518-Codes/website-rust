@@ -117,6 +117,13 @@ The production bucket is attached with the disk name `public`, so on Cloud the f
 - Without `LARAVEL_CLOUD_DISK_CONFIG`, as in development and CI, `public` is the local directory `storage/app/public`
   served from `/storage`, and `FILESYSTEM_DISK` defaults to `local`.
 
+- **Gallery photos and post images** go from the browser straight to the bucket with signed `PUT` URLs, under
+  `gallery/` and `posts/{user_id}/`; the image bytes never pass through the app. The browser shrinks each image and
+  drops its metadata first. This needs the bucket's CORS to allow `PUT` from the site's domains, which Laravel Cloud's
+  default does for every domain of the attached environments. The app issues each key, then checks the object's
+  size and content type (a `HEAD`, no download) when the photo or post is saved. Signed URLs last 10 minutes.
+  `website uploads:prune` deletes issued uploads nothing used after 24 hours, only under those two folders.
+
 **The disk must be named `public`.** If the bucket were attached under another name, avatar uploads would go to the
 local `public` disk on the instance and disappear on the next deploy.
 
@@ -249,7 +256,8 @@ While the Rust site is being verified, nothing should enqueue jobs. See the runb
 ## Scheduler
 
 `website schedule:work` runs the two reminder commands, `notifications:send-reminders --timing=24h` and
-`--timing=1h`, every 15 minutes, as the PHP app's `routes/console.php` does (nothing else is scheduled, so the
+`--timing=1h`, every 15 minutes, as the PHP app's `routes/console.php` does, and `uploads:prune` once a day, which
+deletes photo and post-image uploads that were never attached to anything (nothing else is scheduled, so the
 scheduler wakes a hibernating environment only for these). Their overlap and one-runner locks live in the
 `rust_cache` table, so they hold across replicas and deploys.
 

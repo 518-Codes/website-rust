@@ -16,6 +16,7 @@ pub mod member_tokens;
 pub mod members;
 pub mod post_comments;
 pub mod post_feeds;
+pub mod post_image_uploads;
 pub mod post_images;
 pub mod post_previews;
 pub mod post_publications;

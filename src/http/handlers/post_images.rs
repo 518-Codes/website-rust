@@ -1,42 +1,29 @@
-//! Images pasted, dropped, or picked in the editor. Each is decoded and encoded again before it's
-//! stored, which drops its metadata (such as a photo's GPS position) and caps its width.
+//! Images pasted, dropped, or picked in the editor. The browser shrinks each one, drops its metadata
+//! (such as a photo's GPS position), and sends it straight to the bucket (see `post_image_uploads`).
+//! This is the last step: the browser says the file is there, and the app checks what arrived.
 
-use laravel::http::UploadedFile;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde_json::{Value, json};
 
-use crate::models::{Post, User};
-use crate::services::images;
-
-const MAX_WIDTH: u32 = 2400;
+use crate::models::{PendingUpload, Post, UploadKind, User};
 
 #[laravel::input]
 #[validate(authenticated)]
-pub struct NewImage {
-    #[validate(required, image, max_kilobytes(8192))]
-    image: UploadedFile,
+pub struct UploadedImage {
+    #[validate(required, max_length(255))]
+    path: String,
 }
 
 pub async fn store(
     Authenticated(user): Authenticated<User>,
-    Valid(form): Valid<NewImage>,
+    Valid(form): Valid<UploadedImage>,
 ) -> laravel::Result<Json<Value>> {
-    let bytes = form.image.bytes().await?;
-    let Some(image) = images::reencode(&bytes, MAX_WIDTH) else {
-        invalid!(image => "That image couldn't be read.");
-    };
+    if let Err(rejection) = PendingUpload::verify(user.id, UploadKind::PostImage, &form.path).await? {
+        invalid!(path => rejection.message());
+    }
 
-    let path = format!(
-        "{}/{}/{}.{}",
-        Post::IMAGE_DIRECTORY,
-        user.id,
-        laravel::str::random(32).to_lowercase(),
-        image.extension
-    );
-    laravel::storage::disk(Post::IMAGE_DISK)?
-        .put(&path, image.bytes)
-        .await?;
-
-    Ok(Json(json!({ "path": path, "url": Post::image_url(&path).await? })))
+    Ok(Json(
+        json!({ "path": form.path, "url": Post::image_url(&form.path).await? }),
+    ))
 }

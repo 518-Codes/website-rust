@@ -1,18 +1,19 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::{LimitUploads, PreventRequestForgery, Throttle, ValidateSignature};
+use laravel::http::middleware::{LimitBody, LimitUploads, PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::http::handlers::admin::{
-    album_covers, albums, comments as admin_comments, dashboard, meetups, photo_moves, photo_publications, photos,
-    posts as admin_posts, reports as admin_reports, rsvps, session as admin_session, skills, tags, users,
+    album_covers, albums, comments as admin_comments, dashboard, meetups, photo_moves, photo_publications,
+    photo_uploads, photos, posts as admin_posts, reports as admin_reports, rsvps, session as admin_session, skills,
+    tags, users,
 };
 use crate::http::handlers::{
     api_docs, api_specification, code_of_conduct, email_verifications, event_accounts, event_calendars, event_rsvps,
-    events, gallery, home, host, map_events, member_tokens, members, post_comments, post_feeds, post_images,
-    post_previews, post_publications, post_reactions, posts, region_map, registration, reports, session, storage_files,
-    terminal,
+    events, gallery, home, host, map_events, member_tokens, members, post_comments, post_feeds, post_image_uploads,
+    post_images, post_previews, post_publications, post_reactions, posts, region_map, registration, reports, session,
+    storage_files, terminal,
 };
 use crate::http::middleware::{
     HandleInertiaRequests, authenticate_admin, redirect_to_panel, require_admin, require_verified_email,
@@ -22,6 +23,11 @@ pub fn routes(route: &mut Router) {
     route.get("/", home::show);
     route.get("/code-of-conduct", code_of_conduct::show);
     route.get("/storage/{*path}", storage_files::show);
+    route
+        .put("/storage/{*path}", storage_files::update)
+        .middleware(LimitBody::megabytes(12))
+        .middleware(ValidateSignature)
+        .without_middleware::<PreventRequestForgery>();
 
     // The region map and its events, and the API docs, which the PHP app served as web routes.
     route.get("/map", region_map::show);
@@ -121,8 +127,10 @@ fn forum(route: &mut Router) {
                 .post("/posts/previews", post_previews::store)
                 .middleware(Throttle::per_minute(60).bucket("post-previews"));
             route
+                .post("/posts/image-uploads", post_image_uploads::store)
+                .middleware(Throttle::per_hour(60).bucket("post-image-uploads"));
+            route
                 .post("/posts/images", post_images::store)
-                .middleware(LimitUploads::megabytes(10))
                 .middleware(Throttle::per_hour(60).bucket("post-images"));
 
             route
@@ -194,8 +202,9 @@ fn admin(route: &mut Router) {
     route.get("/photos", photos::index);
     route.get("/photos/create", photos::create);
     route
-        .post("/photos", photos::store)
-        .middleware(LimitUploads::megabytes(256));
+        .post("/photos/uploads", photo_uploads::store)
+        .middleware(Throttle::per_minute(10).bucket("photo-uploads"));
+    route.post("/photos", photos::store);
     route.delete("/photos", photos::selected::destroy);
     route.get("/photos/{gallery_photo}/edit", photos::edit);
     route.put("/photos/{gallery_photo}", photos::update);

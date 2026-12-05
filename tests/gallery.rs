@@ -1,11 +1,7 @@
 //! The photo gallery: admins upload, edit, reorder, and delete photos and albums, and `/gallery`
 //! shows the published ones.
 
-use std::io::Cursor;
-
 use app::models::{GalleryAlbum, GalleryPhoto, Meetup, User};
-use image::{DynamicImage, ImageFormat};
-use laravel::http::client::Attachment;
 use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
@@ -20,25 +16,6 @@ async fn album(title: &str, slug: &str, published: bool) -> laravel::Result<Gall
 
 async fn photo(alt: &str, album: Option<&GalleryAlbum>, published: bool) -> laravel::Result<GalleryPhoto> {
     create!(GalleryPhoto::factory() { alt, album_id: album.map(|album| album.id), published }).await
-}
-
-/// A JPEG whose EXIF says "rotate a quarter turn" and carries a GPS position.
-fn jpeg_with_location(width: u32, height: u32) -> Vec<u8> {
-    let mut jpeg = Cursor::new(Vec::new());
-    DynamicImage::new_rgb8(width, height)
-        .write_to(&mut jpeg, ImageFormat::Jpeg)
-        .unwrap();
-    let jpeg = jpeg.into_inner();
-
-    let mut exif = b"Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0".to_vec();
-    exif.extend_from_slice(b"GPSLatitude 42.6526 N");
-    let length = u16::try_from(exif.len() + 2).unwrap().to_be_bytes();
-
-    let mut with_exif = jpeg[..2].to_vec();
-    with_exif.extend_from_slice(&[0xFF, 0xE1, length[0], length[1]]);
-    with_exif.extend_from_slice(&exif);
-    with_exif.extend_from_slice(&jpeg[2..]);
-    with_exif
 }
 
 #[laravel::test]
@@ -61,10 +38,14 @@ async fn only_admins_manage_the_gallery(app: Application) -> laravel::Result<()>
         app.get(&url).acting_as(&admin().await?).await.assert_ok();
     }
 
+    app.post("/admin/photos/uploads")
+        .acting_as(&member)
+        .json(json!({ "count": 1 }))
+        .await
+        .assert_forbidden();
     app.post("/admin/photos")
         .acting_as(&member)
-        .attach("photos[0][file]", Attachment::fake_image("a.png", 64, 48))
-        .form([("photos[0][alt]", "Nope")])
+        .json(json!({ "photos": [{ "path": "gallery/a.jpg", "thumbnail_path": "gallery/thumbs/a.jpg", "width": 64, "height": 48, "alt": "Nope" }] }))
         .await
         .assert_forbidden();
     app.delete(format!("/admin/photos/{}", photo.id))
@@ -72,151 +53,6 @@ async fn only_admins_manage_the_gallery(app: Application) -> laravel::Result<()>
         .await
         .assert_forbidden();
     assert!(GalleryPhoto::find(photo.id).await?.is_some());
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn admins_upload_several_photos_at_once(app: Application) -> laravel::Result<()> {
-    let disk = storage::fake("public")?;
-    let album = album("Build night", "build-night", true).await?;
-    let meetup = Meetup::factory().create().await?;
-    let existing = create!(GalleryPhoto::factory() { album_id: Some(album.id), sort_order: 4 }).await?;
-
-    app.post("/admin/photos")
-        .acting_as(&admin().await?)
-        .attach("photos[0][file]", Attachment::fake_image("first.png", 3000, 100))
-        .attach("photos[1][file]", Attachment::fake_image("second.png", 800, 600))
-        .form([
-            ("photos[0][alt]", "The room filling up"),
-            ("photos[0][caption]", "Doors at six"),
-            ("photos[1][alt]", "Demo time"),
-            ("album_id", &album.id.to_string()),
-            ("meetup_id", &meetup.id.to_string()),
-            ("taken_on", "2026-11-18"),
-            ("published", "1"),
-        ])
-        .await
-        .assert_redirect_to(format!("/admin/albums/{}/edit", album.id));
-
-    let photos = album
-        .photos()
-        .filter(GalleryPhoto::id.ne(existing.id))
-        .order_by(GalleryPhoto::id)
-        .get()
-        .await?;
-    assert_eq!(photos.len(), 2);
-    let [first, second] = &photos[..] else { unreachable!() };
-    assert_eq!(
-        (first.alt.as_str(), first.caption.as_deref()),
-        ("The room filling up", Some("Doors at six"))
-    );
-    assert_eq!((second.alt.as_str(), second.caption.as_deref()), ("Demo time", None));
-    assert_eq!(
-        (first.sort_order, second.sort_order),
-        (5, 6),
-        "new photos go after the album's last"
-    );
-    assert_eq!(first.meetup_id, Some(meetup.id));
-    assert_eq!(
-        first.taken_on.map(|date| date.to_string()).as_deref(),
-        Some("2026-11-18")
-    );
-    assert!(first.published);
-
-    assert!(
-        first.path.starts_with("gallery/") && first.path.ends_with(".png"),
-        "{}",
-        first.path
-    );
-    assert!(
-        first.thumbnail_path.starts_with("gallery/thumbs/"),
-        "{}",
-        first.thumbnail_path
-    );
-    assert_eq!((first.width, first.height), (2400, 80), "wide photos are scaled down");
-    let thumbnail = image::load_from_memory(&disk.get(&first.thumbnail_path).await?).unwrap();
-    assert_eq!(thumbnail.width(), 640);
-    let untouched = image::load_from_memory(&disk.get(&second.path).await?).unwrap();
-    assert_eq!(untouched.width(), 800, "small photos aren't enlarged");
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn uploads_lose_their_metadata_and_keep_their_orientation(app: Application) -> laravel::Result<()> {
-    let disk = storage::fake("public")?;
-
-    app.post("/admin/photos")
-        .acting_as(&admin().await?)
-        .attach(
-            "photos[0][file]",
-            Attachment::from_data(jpeg_with_location(64, 32), "phone.jpg"),
-        )
-        .form([("photos[0][alt]", "From a phone")])
-        .await
-        .assert_redirect();
-
-    let photo = GalleryPhoto::query().first_or_fail().await?;
-    assert!(photo.path.ends_with(".jpg"), "{}", photo.path);
-    for path in [&photo.path, &photo.thumbnail_path] {
-        let stored = disk.get(path).await?;
-        let text = String::from_utf8_lossy(&stored);
-        assert!(
-            !text.contains("Exif") && !text.contains("GPSLatitude"),
-            "{path} kept its metadata"
-        );
-        assert!(
-            !stored.windows(4).any(|window| window == [0xFF, 0xE1, 0, 0]),
-            "{path} has an EXIF segment"
-        );
-    }
-    assert_eq!(
-        (photo.width, photo.height),
-        (32, 64),
-        "the rotation the metadata asked for is applied before it's dropped"
-    );
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn uploads_need_images_and_alt_text(app: Application) -> laravel::Result<()> {
-    let disk = storage::fake("public")?;
-    let admin = admin().await?;
-
-    app.post("/admin/photos")
-        .acting_as(&admin)
-        .attach("photos[0][file]", Attachment::fake("notes.pdf", 10))
-        .form([("photos[0][alt]", "Not a photo")])
-        .await
-        .assert_invalid(&["photos.0.file"]);
-
-    app.post("/admin/photos")
-        .acting_as(&admin)
-        .attach("photos[0][file]", Attachment::fake_image("a.png", 64, 48))
-        .await
-        .assert_invalid(&["photos.0.alt"]);
-
-    app.post("/admin/photos")
-        .acting_as(&admin)
-        .await
-        .assert_invalid(&["photos"]);
-
-    // A file that passes as an image by its type but can't be decoded stores nothing, not even the
-    // photos before it.
-    app.post("/admin/photos")
-        .acting_as(&admin)
-        .attach("photos[0][file]", Attachment::fake_image("good.png", 64, 48))
-        .attach(
-            "photos[1][file]",
-            Attachment::from_data(b"\x89PNG\r\n\x1a\nnot really".to_vec(), "bad.png"),
-        )
-        .form([("photos[0][alt]", "Good"), ("photos[1][alt]", "Bad")])
-        .await
-        .assert_invalid(&["photos.1.file"]);
-    assert_eq!(GalleryPhoto::query().count().await?, 0);
-    disk.assert_missing("gallery").await;
 
     Ok(())
 }
@@ -284,15 +120,12 @@ async fn deleting_a_photo_deletes_its_files_and_nothing_else(app: Application) -
     disk.put("avatars/ada.png", "avatar").await?;
     disk.put("meetup-images/bar.jpg", "meetup").await?;
     let admin = admin().await?;
-    app.post("/admin/photos")
-        .acting_as(&admin)
-        .attach("photos[0][file]", Attachment::fake_image("a.png", 64, 48))
-        .attach("photos[1][file]", Attachment::fake_image("b.png", 64, 48))
-        .form([("photos[0][alt]", "A"), ("photos[1][alt]", "B")])
-        .await
-        .assert_redirect();
-    let photos = GalleryPhoto::query().order_by(GalleryPhoto::id).get().await?;
-    let [a, b] = &photos[..] else { unreachable!() };
+    let a = photo("A", None, true).await?;
+    let b = photo("B", None, true).await?;
+    for photo in [&a, &b] {
+        disk.put(&photo.path, "photo").await?;
+        disk.put(&photo.thumbnail_path, "thumbnail").await?;
+    }
     disk.assert_exists(&a.path).await;
     disk.assert_exists(&a.thumbnail_path).await;
 
@@ -338,6 +171,11 @@ async fn unpublished_photos_stay_off_the_site(app: Application) -> laravel::Resu
         .assert_dont_see("Open album draft shot")
         .assert_dont_see("Loose published shot");
 
+    app.get("/gallery")
+        .await
+        .assert_see_html(r#"id="lightbox""#)
+        .assert_see_html("data-lightbox");
+
     app.get("/gallery/draft-album").await.assert_not_found();
     app.get("/gallery/nonexistent").await.assert_not_found();
 
@@ -348,7 +186,11 @@ async fn unpublished_photos_stay_off_the_site(app: Application) -> laravel::Resu
 async fn the_gallery_has_an_empty_state_and_hides_albums_without_published_photos(
     app: Application,
 ) -> laravel::Result<()> {
-    app.get("/gallery").await.assert_ok().assert_see("No photos yet");
+    app.get("/gallery")
+        .await
+        .assert_ok()
+        .assert_see("No photos yet")
+        .assert_dont_see_html(r#"id="lightbox""#);
 
     let empty = album("Empty album", "empty-album", true).await?;
     photo("Hidden in a published album", Some(&empty), false).await?;
@@ -460,21 +302,10 @@ async fn deleting_an_album_keeps_its_photos_and_files(app: Application) -> larav
     let admin = admin().await?;
     let open = album("Open", "open", true).await?;
     let draft = album("Draft", "draft", false).await?;
-    app.post("/admin/photos")
-        .acting_as(&admin)
-        .attach("photos[0][file]", Attachment::fake_image("a.png", 64, 48))
-        .form([
-            ("photos[0][alt]", "In the open album"),
-            ("album_id", &open.id.to_string()),
-            ("published", "1"),
-        ])
-        .await
-        .assert_redirect();
+    let open_photo = create!(GalleryPhoto::factory() { alt: "In the open album", album_id: Some(open.id) }).await?;
+    disk.put(&open_photo.path, "photo").await?;
+    disk.put(&open_photo.thumbnail_path, "thumbnail").await?;
     let in_draft = create!(GalleryPhoto::factory() { album_id: Some(draft.id), published: true }).await?;
-    let open_photo = GalleryPhoto::query()
-        .filter(GalleryPhoto::album_id.eq(Some(open.id)))
-        .first_or_fail()
-        .await?;
     app.put(format!("/admin/albums/{}/cover", open.id))
         .acting_as(&admin)
         .form([("photo_id", open_photo.id.to_string())])

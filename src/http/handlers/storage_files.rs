@@ -11,3 +11,26 @@ pub async fn show(Params(path): Params<String>) -> laravel::Result<FileResponse>
         .response(&path)
         .map_err(|_| laravel::abort(404))
 }
+
+#[laravel::query]
+pub struct SignedUpload {
+    operation: String,
+}
+
+/// Saves the file a browser sends to a URL that `temporary_upload_url` signed for the `public` disk,
+/// when it's a local one. On Laravel Cloud such a URL points at the bucket, so nothing arrives here.
+/// The signature on the route is the authorization. The framework's own mount would take the
+/// request, but this route's `GET` hides it from `PUT`s.
+pub async fn update(
+    Params(path): Params<String>,
+    Query(signed): Query<SignedUpload>,
+    request: Request,
+) -> laravel::Result<StatusCode> {
+    if signed.operation != "upload" {
+        return Err(laravel::abort(404));
+    }
+    let contents = request.content().or_abort(400)?;
+    storage::disk("public")?.put(&path, contents).await?;
+
+    Ok(StatusCode::NO_CONTENT)
+}

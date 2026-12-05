@@ -1,19 +1,20 @@
-//! The gallery's photos: the list, uploading several at once, and editing or deleting one.
+//! The gallery's photos: the list, saving several uploaded at once, and editing or deleting one. The
+//! browser has already sent the files to the bucket (see `photo_uploads`), so saving checks what
+//! arrived and attaches it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db;
-use laravel::http::UploadedFile;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::civil;
-use laravel::validation::invalid;
+use laravel::validation::InvalidInput;
 use serde::Serialize;
 
 use super::albums::{album_options, meetup_options};
 use super::table::TableQuery;
-use crate::models::{AdminPolicy, GalleryAlbum, GalleryPhoto, Meetup};
+use crate::models::{AdminPolicy, GalleryAlbum, GalleryPhoto, Meetup, PendingUpload, Rejection, UploadKind, User};
 
 #[derive(Serialize)]
 struct PhotoRow {
@@ -88,37 +89,39 @@ pub async fn create(Query(query): Query<NewPhotoQuery>) -> laravel::Result<Page>
     ))
 }
 
-pub async fn store(Valid(form): Valid<PhotoUpload>) -> laravel::Result<Redirect> {
-    let mut next_order = next_sort_order(form.album_id).await?;
-    let mut stored = Vec::with_capacity(form.photos.len());
-    for (position, upload) in form.photos.iter().enumerate() {
-        let bytes = upload.file.bytes().await?;
-        let Some(files) = GalleryPhoto::store_files(&bytes).await? else {
-            for photo in stored {
-                GalleryPhoto::delete_with_files(photo).await?;
-            }
-            invalid!(format!("photos.{position}.file") => "That image couldn't be read.");
-        };
+pub async fn store(
+    Authenticated(admin): Authenticated<User>,
+    Valid(form): Valid<PhotoUpload>,
+) -> laravel::Result<Redirect> {
+    let uploads = verified(admin.id, &form.photos).await?;
 
-        let photo = create!(GalleryPhoto {
-            album_id: form.album_id,
-            meetup_id: form.meetup_id,
-            path: files.path,
-            thumbnail_path: files.thumbnail_path,
-            width: files.width,
-            height: files.height,
-            alt: &upload.alt,
-            caption: upload.caption.clone(),
-            taken_on: form.taken_on,
-            sort_order: next_order,
-            published: form.published,
-        })
-        .await?;
-        stored.push(photo);
-        next_order += 1;
-    }
+    db::transaction(async |_| {
+        let mut sort_order = next_sort_order(form.album_id).await?;
+        for ((photo, thumbnail), upload) in uploads.into_iter().zip(&form.photos) {
+            create!(GalleryPhoto {
+                album_id: form.album_id,
+                meetup_id: form.meetup_id,
+                path: &upload.path,
+                thumbnail_path: &upload.thumbnail_path,
+                width: upload.width,
+                height: upload.height,
+                alt: &upload.alt,
+                caption: upload.caption.clone(),
+                taken_on: form.taken_on,
+                sort_order,
+                published: form.published,
+            })
+            .await?;
+            photo.delete().await?;
+            thumbnail.delete().await?;
+            sort_order += 1;
+        }
 
-    let count = stored.len();
+        Ok(())
+    })
+    .await?;
+
+    let count = form.photos.len();
     inertia::flash(
         "toast",
         format!("Uploaded {count} photo{}", if count == 1 { "" } else { "s" }),
@@ -127,6 +130,56 @@ pub async fn store(Valid(form): Valid<PhotoUpload>) -> laravel::Result<Redirect>
         Some(album) => Redirect::to(format!("/admin/albums/{album}/edit")),
         None => redirect!(index),
     })
+}
+
+/// Every photo's two uploads, checked, or an error for each photo that has a bad one. A photo with
+/// a bad upload has both of its files deleted, so the browser sends that photo again.
+async fn verified(admin: u64, photos: &[UploadedPhoto]) -> laravel::Result<Vec<(PendingUpload, PendingUpload)>> {
+    let mut seen = HashSet::new();
+    let mut errors = InvalidInput::new();
+    let mut verified = Vec::with_capacity(photos.len());
+
+    for (position, photo) in photos.iter().enumerate() {
+        let field = format!("photos.{position}.path");
+        if !seen.insert(&photo.path) || !seen.insert(&photo.thumbnail_path) {
+            errors.add(field, "Each upload can be used for one photo only.");
+            continue;
+        }
+        match verify_pair(admin, photo).await? {
+            Ok(pair) => verified.push(pair),
+            Err(rejection) => {
+                errors.add(field, rejection.message());
+            }
+        }
+    }
+
+    if errors.is_empty() {
+        Ok(verified)
+    } else {
+        Err(errors.into())
+    }
+}
+
+async fn verify_pair(
+    admin: u64,
+    photo: &UploadedPhoto,
+) -> laravel::Result<Result<(PendingUpload, PendingUpload), Rejection>> {
+    let original = match PendingUpload::verify(admin, UploadKind::GalleryPhoto, &photo.path).await? {
+        Ok(original) => original,
+        Err(rejection) => {
+            PendingUpload::discard_issued(admin, &photo.thumbnail_path).await?;
+
+            return Ok(Err(rejection));
+        }
+    };
+    match PendingUpload::verify(admin, UploadKind::GalleryThumbnail, &photo.thumbnail_path).await? {
+        Ok(thumbnail) => Ok(Ok((original, thumbnail))),
+        Err(rejection) => {
+            original.discard().await?;
+
+            Ok(Err(rejection))
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -215,12 +268,12 @@ pub fn date(date: civil::Date) -> String {
     date.strftime("%b %-d, %Y").to_string()
 }
 
-/// The upload form: each file with its alt text and caption, and what they share.
+/// The upload form: each photo's uploaded files with its alt text and caption, and what they share.
 #[laravel::input]
 #[validate(authorize(AdminPolicy::access_panel))]
 pub struct PhotoUpload {
     #[validate(bail, required, max_items(20))]
-    photos: Vec<UploadForm>,
+    photos: Vec<UploadedPhoto>,
     #[validate(exists(GalleryAlbum::id), label = "album")]
     album_id: Option<u64>,
     #[validate(exists(Meetup::id), label = "meetup")]
@@ -231,10 +284,17 @@ pub struct PhotoUpload {
     published: bool,
 }
 
+/// A photo the browser uploaded: the keys it was given and the size it scaled the photo to.
 #[laravel::input]
-pub struct UploadForm {
-    #[validate(required, image, max_kilobytes(12288), label = "photo")]
-    file: UploadedFile,
+pub struct UploadedPhoto {
+    #[validate(required, max_length(255))]
+    path: String,
+    #[validate(required, max_length(255), label = "thumbnail path")]
+    thumbnail_path: String,
+    #[validate(between(1, 4800))]
+    width: u32,
+    #[validate(between(1, 4800))]
+    height: u32,
     #[validate(required, max_length(255), label = "alt text")]
     alt: String,
     #[validate(max_length(500))]

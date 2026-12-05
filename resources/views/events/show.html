@@ -268,11 +268,13 @@
                     <h2><span class="pr">›</span>photos</h2>
                     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px;">
                         {% for image in meetup.images %}
-                            <img
-                                src="{{ image.url }}"
-                                alt="{{ image.alt }}"
-                                style="width: 100%; aspect-ratio: 4/3; object-fit: cover; border: 2px solid var(--fg);"
-                            >
+                            <a href="{{ image.url }}" data-lightbox data-alt="{{ image.alt }}" style="display: block; background: transparent;">
+                                <img
+                                    src="{{ image.url }}"
+                                    alt="{{ image.alt }}"
+                                    style="display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; border: 2px solid var(--fg);"
+                                >
+                            </a>
                         {% endfor %}
                     </div>
                 {% endif %}
@@ -313,4 +315,7 @@
         </div>
     </div>
 </div>
+{% if meetup.images %}
+    {% include "partials.lightbox" %}
+{% endif %}
 {% endblock %}

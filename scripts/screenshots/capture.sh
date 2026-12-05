@@ -49,11 +49,13 @@ php_env sqlite "$work/php-emails.sqlite" env APP_NAME="518 Codes" APP_URL="http:
     || { cat "$work/emails-rust.log" >&2; exit 1; }
 
 # The gallery pages show the sample photos in scripts/screenshots/gallery, which the Rust site serves
-# from its public disk, each with the 640px thumbnail the admin's uploads get.
+# from its public disk, each with the 640px thumbnail the admin's uploads get. The `post-photos` article
+# in the manifest shows some of them from the folder of member 3's post images.
 echo "==> Installing the gallery's sample photos"
-mkdir -p "$repo/storage/app/public/gallery/thumbs"
+mkdir -p "$repo/storage/app/public/gallery/thumbs" "$repo/storage/app/public/posts/3"
 for photo in "$repo"/scripts/screenshots/gallery/*.jpg; do
     cp "$photo" "$repo/storage/app/public/gallery/"
+    cp "$photo" "$repo/storage/app/public/posts/3/"
     convert "$photo" -resize 640x -quality 78 "$repo/storage/app/public/gallery/thumbs/$(basename "$photo")"
 done
 

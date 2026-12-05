@@ -9,9 +9,10 @@ mod post;
 mod profile;
 mod rsvp;
 mod tag;
+mod upload;
 mod user;
 
-pub use gallery::{GalleryAlbum, GalleryAlbumFactory, GalleryPhoto, GalleryPhotoFactory, StoredPhoto};
+pub use gallery::{GalleryAlbum, GalleryAlbumFactory, GalleryPhoto, GalleryPhotoFactory};
 pub use local_time::{LocalDateTime, TIMEZONE, zone};
 pub use meetup::{Meetup, MeetupFactory, MeetupScheduleItem, MeetupStatus};
 pub use personal_access_token::{PersonalAccessToken, Tokenable};
@@ -22,4 +23,5 @@ pub use post::{
 pub use profile::{Experience, Project, Skill};
 pub use rsvp::Rsvp;
 pub use tag::{Image, Imageable, Tag};
+pub use upload::{PendingUpload, Rejection, UploadKind, UploadTarget};
 pub use user::{AdminPolicy, NotificationPreferences, User, UserFactory, UserPolicy};

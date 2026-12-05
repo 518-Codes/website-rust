@@ -1,6 +1,7 @@
 mod inspire;
 mod preview_mail;
 mod probe_storage;
+mod prune_uploads;
 mod send_meetup_reminders;
 
 use laravel::schedule::{self, Schedule};
@@ -17,4 +18,10 @@ fn schedule(schedule: &mut Schedule) {
             .without_overlapping()
             .on_one_runner();
     }
+
+    schedule
+        .command("uploads:prune")
+        .daily()
+        .without_overlapping()
+        .on_one_runner();
 }
