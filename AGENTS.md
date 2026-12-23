@@ -16,26 +16,20 @@ on Laravel Cloud, Neon), so it fits that schema rather than the other way around
 - `database/migrations/` — 21 migrations named exactly like the PHP ones, plus additive `rust_*` migrations.
 - `resources/views/` — MiniJinja views for the public and member site (`layouts/app.html`, `partials/`, `errors/`).
 - `resources/js/pages/admin/` — Inertia React pages for the admin panel.
-- `tests/compat.rs` — Compatibility tests against a database the PHP app created. `tests/compat/php/CompatSeeder.php` seeds it.
-- `tests/fixtures/production-schema.sql` — The live production schema (`php artisan schema:dump`, no data).
-- `scripts/compat/` — Fixture, compatibility test, and schema diff scripts. `scripts/dev/` — local PostgreSQL and site.
-- `scripts/screenshots/` and `docs/screenshots/manifest.json` — Capture before/after screenshots of every page (not committed).
+- `tests/fixtures/production-schema.sql` — The live production schema (`php artisan schema:dump`, no data), for reference.
+- `scripts/dev/` — local PostgreSQL and site.
 
 ## Commands
 
 - Run tests: `cargo test` (needs PostgreSQL; in an orb run `amp orb services ensure` first, and set
   `DATABASE_URL=postgres://postgres@127.0.0.1:5432/laravel` the way CI does)
-- Build the compatibility fixture: `scripts/compat/fixture.sh [sqlite|pgsql|all]`
-  (`FIXTURE_NOW="2026-12-04 01:00:00"` reproduces one exactly)
-- Run the compatibility tests: `scripts/compat/test.sh [sqlite|pgsql|all]`
-- Diff two PostgreSQL schemas: `scripts/compat/schema-diff.sh tests/fixtures/production-schema.sql website_fixture`
 - Run the site locally: `amp orb services ensure` (the `web` portal), or `scripts/dev/serve.sh`
 - Run app commands: `cargo run -- <command>` (e.g. `cargo run -- route:list`)
 - Lint Rust: `cargo clippy --all-targets -- -D warnings`; format: `cargo fmt`
 - Typecheck, lint, and build the frontend: `npm run types:check`, `npm run check`, `npm run build`
 
-Fixture logins: `admin@518.codes` / `admin-password` (admin, `ada`), `grace@518.codes` / `member-password`
-(member), `unverified@518.codes` / `member-password` (unverified). API tokens are in `storage/compat/fixture.json`.
+Local site logins (seeded into `storage/dev.sqlite`; delete it to reseed): the organizers, such as
+`him@theluigi.com` / `password` (admin), and `test@example.com` / `password` (member).
 
 ## Schema compatibility rules
 
@@ -46,7 +40,7 @@ These rules keep the Rust app safe to point at the production database. Breaking
   They exist so a fresh database gets the same schema. They mirror the PHP migrations exactly.
 - New migrations are additive only: new tables or nullable or defaulted columns. Never drop, rename, or
   retype a column or table, or rewrite data, that the PHP app uses. Prefix tables only the Rust app uses
-  with `rust_`. Record every additive migration in `ADDITIVE_MIGRATIONS` in `tests/compat.rs`.
+  with `rust_`.
 - Keep the PHP shapes: `timestamp(0) without time zone`, `users.notification_preferences` as `json`
   (not `jsonb`), `meetups.latitude`/`longitude` as `numeric(10,7)` (use `Decimal`, not `f64`), and
   `meetups.status` as a `varchar` holding `draft`, `published`, or `cancelled` (`MeetupStatus`).
@@ -62,11 +56,8 @@ These rules keep the Rust app safe to point at the production database. Breaking
   at PHP's `sessions`, `cache`, `cache_locks`, `jobs`, `failed_jobs`, or `job_batches`, whose columns differ.
 - Passwords stay bcrypt `$2y$` at cost 12 (`BCRYPT_ROUNDS=12`), so the PHP app and the Rust app verify each
   other's hashes.
-- When you add a model or column, extend `tests/compat.rs` so it reads (and, if the app writes it, writes)
-  the PHP fixture's rows, and run `scripts/compat/test.sh all` before you push. On PostgreSQL that script
-  also fails if the fixture drifts from `tests/fixtures/production-schema.sql`.
-- Never connect to the production database. Test only against databases that `scripts/compat/fixture.sh`
-  builds with the PHP app's own migrations.
+- When you add a model or column, check it against `tests/fixtures/production-schema.sql`.
+- Never connect to the production database. Test only against local databases.
 
 ## Rendering
 
@@ -78,24 +69,8 @@ These rules keep the Rust app safe to point at the production database. Breaking
 - The admin panel (`/admin`, everything Filament did) is Inertia + React + TypeScript + Tailwind under
   `resources/js/pages/admin/`. It runs behind `Authenticate`, `require_admin` (403 unless `users.is_admin`),
   and the Inertia middleware. Only the admin group uses Inertia, so public errors stay HTML views.
-- Every admin page you add goes in `ADMIN_PAGES` in `tests/compat.rs`. The test proves that an admin from
-  the PHP database can open it, a member gets 403, and a guest is sent to `/login`.
-
-## Screenshot workflow
-
-Every page is reviewed as before (PHP site) and after (Rust site) screenshots against the same fixture, at
-desktop (1440×900) and mobile (390×844), full page.
-
-- `docs/screenshots/manifest.json` lists every page: `slug`, `title`, `area`, `php_path`, `rust_path`
-  (null until the page is built), and `login` (`guest`, `member`, or `admin`). `setup` and `teardown` are SQL
-  statements run on each site's SQLite database around the page's shots, for a state the fixture lacks.
-  A `setup` may instead name a list under the manifest's `fixtures`, such as `posts`, the forum's seed.
-- When you build a page, set its `rust_path`, then run `scripts/screenshots/capture.sh --shots after <slug> ...`.
-  The script builds a fresh SQLite fixture with the PHP app, serves it with both sites, and saves
-  `docs/screenshots/<slug>/{before,after}-{desktop,mobile}.png` (each under 500 KB).
-  `scripts/screenshots/capture.sh` with no arguments recaptures everything.
-- Inspect your after shots next to the before shots before calling a page done. Don't commit them: `.gitignore`
-  keeps the PNGs out of the repository.
+- Every admin page you add gets a feature test in `tests/admin.rs` proving that an admin can open it, a member
+  gets 403, and a guest is sent to `/login`.
 
 ## Conventions
 

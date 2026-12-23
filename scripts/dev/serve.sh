@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Run the Rust site locally against a copy of the PHP-built SQLite fixture.
+# Run the Rust site locally against a SQLite database.
 #
 #   scripts/dev/serve.sh   (listens on $PORT, default 8000)
 #
 # .amp/services.yaml runs it as the `web` service with a portal. It builds the frontend assets
-# when they're missing, copies storage/compat/fixture.sqlite to storage/compat/dev.sqlite the first
-# time (build the fixture with scripts/compat/fixture.sh sqlite), and runs the Rust migrations on
-# the copy, which is a no-op apart from the additive rust_* tables.
+# when they're missing, runs the migrations on storage/dev.sqlite, and the first time seeds
+# it with the test user, the organizers (password `password`), and a month of map meetups.
+# Delete storage/dev.sqlite to start over.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -15,11 +15,11 @@ cd "$repo"
 [ -f "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
 
 [ -f public/build/manifest.json ] || npm run build
-# WEBSITE_DB serves another SQLite database, such as the screenshot scripts' fixture copy.
-db="${WEBSITE_DB:-$repo/storage/compat/dev.sqlite}"
-if [ -z "${WEBSITE_DB:-}" ]; then
-    [ -f storage/compat/fixture.sqlite ] || scripts/compat/fixture.sh sqlite
-    [ -f "$db" ] || cp storage/compat/fixture.sqlite "$db"
+db="$repo/storage/dev.sqlite"
+seed=false
+if [ ! -f "$db" ]; then
+    touch "$db"
+    seed=true
 fi
 
 export APP_ENV=local APP_DEBUG=true APP_NAME=518.codes
@@ -31,4 +31,9 @@ export SERVER_HOST=127.0.0.1 SERVER_PORT="${PORT:-8000}"
 
 cargo build --quiet
 target/debug/website migrate --force
+if $seed; then
+    for seeder in database team mock_map_events; do
+        target/debug/website db:seed "$seeder" --force
+    done
+fi
 exec target/debug/website
