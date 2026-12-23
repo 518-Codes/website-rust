@@ -565,6 +565,22 @@
             "login": "guest"
         },
         {
+            "slug": "ski-trip",
+            "title": "Ski trip",
+            "area": "public",
+            "php_path": null,
+            "rust_path": "/events/gore-mountain-2027",
+            "login": "guest"
+        },
+        {
+            "slug": "admin-ski-trip",
+            "title": "Admin: ski trip",
+            "area": "admin",
+            "php_path": null,
+            "rust_path": "/admin/ski-trip",
+            "login": "admin"
+        },
+        {
             "slug": "posts-index",
             "title": "Posts: the index",
             "area": "public",

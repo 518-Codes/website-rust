@@ -14,6 +14,7 @@ import {
     RectangleGroupIcon as RectangleGroupOutline,
     RectangleStackIcon as RectangleStackOutline,
     TagIcon as TagOutline,
+    TicketIcon as TicketOutline,
     UserGroupIcon as UserGroupOutline,
     UsersIcon as UsersOutline,
     XMarkIcon,
@@ -28,6 +29,7 @@ import {
     RectangleGroupIcon,
     RectangleStackIcon,
     TagIcon,
+    TicketIcon,
     UserGroupIcon,
     UsersIcon,
 } from '@heroicons/react/24/solid';
@@ -40,6 +42,7 @@ const navigation: { label: string; href: string; icon: Icon; activeIcon: Icon }[
     { label: 'Dashboard', href: '/admin', icon: HomeOutline, activeIcon: HomeIcon },
     { label: 'Meetups', href: '/admin/meetups', icon: CalendarDaysOutline, activeIcon: CalendarDaysIcon },
     { label: 'RSVPs', href: '/admin/rsvps', icon: UserGroupOutline, activeIcon: UserGroupIcon },
+    { label: 'Ski trip', href: '/admin/ski-trip', icon: TicketOutline, activeIcon: TicketIcon },
     { label: 'Skills', href: '/admin/skills', icon: TagOutline, activeIcon: TagIcon },
     { label: 'Tags', href: '/admin/tags', icon: RectangleStackOutline, activeIcon: RectangleStackIcon },
     { label: 'Users', href: '/admin/users', icon: UsersOutline, activeIcon: UsersIcon },

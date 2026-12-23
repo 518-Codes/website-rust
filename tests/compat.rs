@@ -60,6 +60,7 @@ const ADMIN_PAGES: &[&str] = &[
     "/admin/photos/create",
     "/admin/albums",
     "/admin/albums/create",
+    "/admin/ski-trip",
 ];
 
 /// Rust migrations with no PHP counterpart. Each only creates `rust_*` tables.
@@ -70,6 +71,7 @@ const ADDITIVE_MIGRATIONS: &[&str] = &[
     "2026_12_05_000000_create_rust_posts_tables",
     "2026_12_05_000001_create_rust_gallery_tables",
     "2026_12_05_000002_create_rust_pending_uploads_table",
+    "2026_12_23_000000_create_rust_ski_trip_tables",
 ];
 
 fn compat_app() -> Application {

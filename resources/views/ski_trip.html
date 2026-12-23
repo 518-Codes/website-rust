@@ -1,0 +1,366 @@
+{% extends "layouts.app" %}
+
+{% set tickets_url = "https://goremountain.com/tickets-passes/winter-lift-tickets/" %}
+{% set rentals_url = "https://goremountain.com/tickets-passes/ski-snowboard-rentals/" %}
+{% set lessons_url = "https://goremountain.com/lesson/class-lessons/" %}
+{% set nordic_url = "https://goremountain.com/the-mountain/nordic-center/" %}
+
+{% macro field_error(name) %}{% if error(name) %}<div class="field-error" role="alert">{{ error(name) }}</div>{% endif %}{% endmacro %}
+
+{% block content %}
+<div>
+    <style>
+        html { scroll-behavior: smooth; }
+        .trip { max-width: 1200px; margin: 0 auto; padding: 40px 32px 0; }
+        .trip #pricing, .trip #signup { scroll-margin-top: 96px; }
+
+        .trip-banner {
+            display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap;
+            border: 2px solid var(--amber); background: var(--surface); padding: 16px 20px; margin-bottom: 40px;
+        }
+        .trip-banner p { margin: 0; flex: 1 1 320px; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+        .trip-banner.is-go { border-color: var(--accent); }
+        .trip-banner.is-cancelled { border-color: var(--fg-mute); }
+
+        .trip-hero h1 { font-size: 56px; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 20px; font-weight: 800; text-wrap: balance; }
+        .trip-hero p { font-size: 17px; line-height: 1.6; color: var(--fg-dim); max-width: 64ch; margin: 0 0 24px; }
+        .trip-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+        .trip-pills .chip { font-size: 12px; padding: 4px 10px; }
+        .trip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+
+        .trip-counts { display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--fg); margin: 48px 0 0; padding: 0; }
+        .trip-counts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 14px 18px; border-left: 1px solid var(--rule-2); }
+        .trip-counts div:first-child { border-left: 0; }
+        .trip-counts dt { font-size: 12px; color: var(--fg-dim); }
+        .trip-counts dd { margin: 0; font-family: var(--font-display); font-size: 40px; line-height: 1; color: var(--accent); }
+
+        .trip h2 { font-size: 28px; margin: 64px 0 8px; letter-spacing: -0.01em; font-weight: 700; }
+        .trip h2 .pr { color: var(--accent); margin-right: 8px; }
+        .trip-intro { color: var(--fg-dim); margin: 0 0 20px; max-width: 72ch; }
+
+        .trip-tiers { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+        .trip-tier { border: 2px solid var(--fg); background: var(--surface); padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .trip-tier h3 { margin: 0; font-size: 17px; font-weight: 700; }
+        .trip-tier p { margin: 0; font-size: 14px; color: var(--fg-dim); }
+        .trip-tier .price { color: var(--accent); font-size: 22px; font-weight: 800; line-height: 1.3; }
+        .trip-tier .price small { display: block; font-size: 13px; font-weight: 400; color: var(--fg-dim); }
+        .trip-tier a { margin-top: auto; font-size: 14px; align-self: flex-start; }
+
+        .trip-notes { list-style: none; margin: 0; padding: 0; }
+        .trip-notes li { padding: 0 0 0 18px; position: relative; margin-bottom: 8px; font-size: 14px; color: var(--fg-dim); max-width: 90ch; }
+        .trip-notes li::before { content: '›'; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+        .trip-notes b { color: var(--fg); }
+
+        .trip-day { display: grid; grid-template-columns: 1fr 340px; gap: 32px; align-items: start; }
+        .trip-schedule { border: 2px solid var(--fg); }
+        .trip-schedule > div { display: grid; grid-template-columns: 150px 1fr; gap: 4px 16px; padding: 14px 16px; border-bottom: 1px solid var(--rule-2); }
+        .trip-schedule > div:last-child { border-bottom: 0; }
+        .trip-schedule .time { color: var(--accent); font-family: var(--font-display); font-size: 22px; line-height: 1.1; }
+        .trip-schedule b { display: block; font-size: 14px; }
+        .trip-schedule span { color: var(--fg-dim); font-size: 13px; }
+        .trip-gear { border: 2px solid var(--amber); background: var(--surface); padding: 20px; }
+        .trip-gear h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; color: var(--amber); }
+
+        .trip-form { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 24px; max-width: 860px; color-scheme: dark; }
+        .trip-form .wide { grid-column: 1 / -1; }
+        .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+        .field[hidden] { display: none; }
+        .field-label { font-size: 13px; color: var(--fg); font-weight: 700; padding: 0; }
+        .field-label .req { color: var(--accent); }
+        .field-input {
+            padding: 12px 16px; border: 2px solid var(--fg); background: var(--bg); color: var(--fg);
+            font-family: var(--font-mono); font-size: 16px; width: 100%; border-radius: 0;
+        }
+        .field-input:focus-visible { outline: none; border-color: var(--accent); }
+        .field-input::placeholder { color: var(--fg-mute); }
+        select.field-input { height: 51px; }
+        textarea.field-input { resize: vertical; min-height: 110px; }
+        .field-hint { font-size: 13px; color: var(--fg-dim); }
+        .field-error { font-size: 13px; color: var(--amber); }
+        .option { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; padding: 6px 0; cursor: pointer; }
+        .option input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); flex-shrink: 0; }
+        .option:hover { color: var(--accent); }
+        .trip-trap { position: absolute; left: -10000px; }
+
+        .trip-done { border: 4px solid var(--accent); padding: 32px; max-width: 860px; }
+        .trip-done h2 { margin: 0 0 8px; }
+        .trip-done dl { display: grid; grid-template-columns: 130px 1fr; gap: 8px 16px; margin: 20px 0; font-size: 14px; }
+        .trip-done dt { color: var(--fg-dim); }
+        .trip-done dd { margin: 0; overflow-wrap: anywhere; }
+
+        @media (max-width: 900px) {
+            .trip { padding: 24px 20px 0; }
+            .trip-hero h1 { font-size: 36px; }
+            .trip-counts { grid-template-columns: 1fr 1fr; }
+            .trip-counts div:nth-child(odd) { border-left: 0; }
+            .trip-counts div:nth-child(n+3) { border-top: 1px solid var(--rule-2); }
+            .trip-day { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 640px) {
+            .trip-tiers, .trip-form { grid-template-columns: 1fr; }
+            .trip-schedule > div { grid-template-columns: 1fr; }
+            .trip-done { padding: 24px 20px; }
+            .trip-done dl { grid-template-columns: 1fr; gap: 2px; }
+            .trip-done dd { margin-bottom: 10px; }
+        }
+        @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    </style>
+
+    <div class="trip">
+        <div class="trip-banner{% if is_go %} is-go{% elif status == "cancelled" %} is-cancelled{% endif %}" role="status">
+            <p>{{ banner }}</p>
+            {% if is_go %}
+                <a href="{{ tickets_url }}" target="_blank" rel="noopener" class="btn btn-primary">BOOK ON GOREMOUNTAIN.COM →</a>
+            {% endif %}
+        </div>
+
+        <header class="trip-hero">
+            <h1>{{ trip_title }}</h1>
+            <div class="trip-pills">
+                <span class="chip chip-accent">Primary: Sat, Jan 30, 2027</span>
+                <span class="chip chip-amber">Weather backup: Sat, Feb 6, 2027</span>
+                <span class="chip">North Creek, NY (~1h 20m from Albany/Troy)</span>
+                <span class="chip">All skill levels welcome</span>
+            </div>
+            <p>
+                A day on the mountain with 518.codes, 1 Million Cups Capital Region, and friends. RSVP here and we'll
+                sort out carpools and email you the weather call. You buy your own tickets, rentals, and lessons
+                from Gore once it's a GO.
+            </p>
+            <div class="trip-actions">
+                <a href="#signup" class="btn btn-primary">RSVP &amp; CARPOOL SIGN-UP</a>
+                <a href="#pricing">Check pricing &amp; gear info</a>
+                {% if open_dates %}<a href="/gore-mountain-2027-flyer.jpg" download>Download the flyer</a>{% endif %}
+            </div>
+        </header>
+
+        <dl class="trip-counts">
+            <div><dt>going Jan 30</dt><dd>{{ headcount.primary }}</dd></div>
+            <div><dt>available Feb 6</dt><dd>{{ headcount.backup }}</dd></div>
+            <div><dt>open carpool seats ({{ planned_date }})</dt><dd>{{ headcount.open_seats }}</dd></div>
+            <div><dt>riders seeking a carpool ({{ planned_date }})</dt><dd>{{ headcount.riders }}</dd></div>
+        </dl>
+
+        <h2 id="pricing"><span class="pr">›</span>what it costs</h2>
+        <p class="trip-intro">Gore's 2026–27 weekend prices for adults, as of December 2026. You book directly with Gore, and the price at checkout is the one that counts.</p>
+        <div class="trip-tiers">
+            <article class="trip-tier">
+                <h3>First-timer: lesson + rental</h3>
+                <p>Never skied or snowboarded, or want a full refresher.</p>
+                <div class="price">$169 <small>first or second time (levels 1–2)</small></div>
+                <div class="price">$209 <small>novice (level 3), with an all-mountain ticket</small></div>
+                <p>A 2-hour group lesson, a lift ticket, and a full ski or snowboard rental with helmet. Gore sells these online only 3 or more days ahead. After that, call (518) 251-4804.</p>
+                <a href="{{ lessons_url }}" target="_blank" rel="noopener">Lessons at GoreMountain.com →</a>
+            </article>
+            <article class="trip-tier">
+                <h3>Bring your own gear</h3>
+                <p>Intermediate to experienced, with your own setup.</p>
+                <div class="price">~$99–$134 <small>cheaper online in advance; $134 at the window</small></div>
+                <p>A full-day all-mountain lift ticket, which also covers Ski Bowl twilight and Nordic access. Add $5 if you need a SKI3 card. Already have a Frequent Skier Card? Your ticket is $93.</p>
+                <a href="{{ tickets_url }}" target="_blank" rel="noopener">Lift tickets at GoreMountain.com →</a>
+            </article>
+            <article class="trip-tier">
+                <h3>Need rentals, no lesson</h3>
+                <p>Confident enough to skip the lesson, but you need gear.</p>
+                <div class="price">~$176–$211 <small>lift ticket + $77 standard rental package</small></div>
+                <p>The standard ski or snowboard package includes a helmet. A high-performance ski or Burton Step On package is $90 instead of $77. Reserve 1–3 days ahead.</p>
+                <a href="{{ rentals_url }}" target="_blank" rel="noopener">Rentals at GoreMountain.com →</a>
+            </article>
+            <article class="trip-tier">
+                <h3>Non-skier, Nordic, or lodge</h3>
+                <p>Hang out, snowshoe, or work and chat at the lodge.</p>
+                <div class="price">$0 <small>base lodge and Tannery Pub</small></div>
+                <div class="price">$42 <small>Nordic day: $22 trail pass + $20 rental</small></div>
+                <p>Cross-country ski or snowshoe at the North Creek Ski Bowl Nordic Center, a short drive from the main base.</p>
+                <a href="{{ nordic_url }}" target="_blank" rel="noopener">Nordic Center at GoreMountain.com →</a>
+            </article>
+        </div>
+        <ul class="trip-notes" style="margin-top: 24px;">
+            <li><b>Own gear and want a lesson?</b> A 2-hour weekend group lesson is $109 on its own, or $169 with an all-mountain lift ticket.</li>
+            <li><b>Lesson times:</b> mornings meet at 9:15 AM (on snow 9:30–11:30). Afternoons meet at 12:15 PM (on snow 12:30–2:30).</li>
+            <li><b>Helmet only:</b> $22.</li>
+            <li><b>Cards only:</b> Gore doesn't take cash.</li>
+            <li><b>If you can't use your ticket:</b> there are no cash refunds, but Gore turns unused tickets and rentals into resort credit, minus $15 per order, if you <a href="https://goremountain.com/contact-us/" target="_blank" rel="noopener">ask online</a> on or before the ticket date.</li>
+        </ul>
+
+        <h2><span class="pr">›</span>the day, roughly</h2>
+        <p class="trip-intro">Tentative. We'll confirm times and pickup spots with the weather call.</p>
+        <div class="trip-day">
+            <div class="trip-schedule">
+                <div>
+                    <div class="time">7:30–8:00 AM</div>
+                    <div><b>Carpools leave</b><span>From spots like the I-87 Exit 9 Park &amp; Ride in Clifton Park, or Troy and Albany.</span></div>
+                </div>
+                <div>
+                    <div class="time">9:15–9:30 AM</div>
+                    <div><b>Arrive at Gore</b><span>Renting and taking the morning lesson? Be there by 8:15, which means leaving before the carpools do. The afternoon lesson is the relaxed choice.</span></div>
+                </div>
+                <div>
+                    <div class="time">12:00 PM</div>
+                    <div><b>Group lunch (optional)</b><span>Main Base Lodge, before the 12:15 afternoon lesson check-in.</span></div>
+                </div>
+                <div>
+                    <div class="time">3:30–5:00 PM</div>
+                    <div><b>Après-ski</b><span>Tannery Pub or the base lodge, or a stop in North Creek or Glens Falls on the way south.</span></div>
+                </div>
+            </div>
+            <aside class="trip-gear">
+                <h3>Rentals don't cover these. Bring your own:</h3>
+                <ul class="trip-notes">
+                    <li>Waterproof winter jacket</li>
+                    <li>Snow pants</li>
+                    <li>Waterproof gloves or mittens</li>
+                    <li>Ski goggles or sunglasses</li>
+                    <li>Warm socks that aren't cotton</li>
+                </ul>
+            </aside>
+        </div>
+
+        <section id="signup" aria-label="RSVP and carpool sign-up">
+        {% if confirmation %}
+            <div class="trip-done" style="margin-top: 64px;">
+                <h2>You're signed up, {{ confirmation.name }}.</h2>
+                <p style="margin: 0; color: var(--fg-dim);">We sent these answers to {{ confirmation.email }}, and the weather call will go there too.</p>
+                <dl>
+                    {% for answer in confirmation.answers %}
+                        <dt>{{ answer.question }}</dt><dd>{{ answer.answer }}</dd>
+                    {% endfor %}
+                </dl>
+                <p style="margin: 0 0 12px; font-weight: 700;">Add to Google Calendar</p>
+                <div class="trip-actions">
+                    {% for link in confirmation.calendar %}
+                        <a href="{{ link.url }}" target="_blank" rel="noopener" class="btn {% if loop.first %}btn-primary{% else %}btn-secondary{% endif %}">+ {{ link.label }}</a>
+                    {% endfor %}
+                </div>
+                <p style="margin: 28px 0 0; color: var(--fg-dim); font-size: 14px;">
+                    Need to change something? <a href="{{ path }}">Fill out the form again</a> with the same email.
+                    Can't come after all? Tell us in <a href="{{ discord_url }}" target="_blank" rel="noopener">Discord</a>.
+                </p>
+            </div>
+        {% elif not open_dates %}
+            <h2><span class="pr">›</span>sign-ups are closed</h2>
+            <p class="trip-intro">Find out about the next outing in <a href="{{ discord_url }}" target="_blank" rel="noopener">Discord</a>.</p>
+        {% else %}
+            <h2><span class="pr">›</span>RSVP &amp; carpool sign-up</h2>
+            <p class="trip-intro">No account needed. Only the organizers see your email, phone number, and notes. Already signed up? Use the same email and your new answers replace the old ones.</p>
+
+            {#- The fragment carries over to the page the server redirects to, so errors and the confirmation are in view. -#}
+            <form class="trip-form" id="trip-form" method="POST" action="{{ path }}/signups#signup">
+                {{ csrf_field() }}
+
+                <div class="field">
+                    <label class="field-label" for="name">Full name <span class="req">*</span></label>
+                    <input id="name" class="field-input" type="text" name="name" value="{{ old("name", name or "") }}" maxlength="100" autocomplete="name" required>
+                    {{ field_error("name") }}
+                </div>
+                <div class="field">
+                    <label class="field-label" for="email">Email address <span class="req">*</span></label>
+                    <input id="email" class="field-input" type="email" name="email" value="{{ old("email", email or "") }}" maxlength="255" autocomplete="email" required>
+                    <div class="field-hint">For the go/no-go call and carpool plans.</div>
+                    {{ field_error("email") }}
+                </div>
+                <div class="field">
+                    <label class="field-label" for="phone">Phone number</label>
+                    <input id="phone" class="field-input" type="tel" name="phone" value="{{ old("phone", "") }}" maxlength="30" autocomplete="tel">
+                    <div class="field-hint">For day-of carpool and meetup texts.</div>
+                    {{ field_error("phone") }}
+                </div>
+                <div class="field">
+                    <label class="field-label" for="discord_handle">Discord handle</label>
+                    <input id="discord_handle" class="field-input" type="text" name="discord_handle" value="{{ old("discord_handle", "") }}" maxlength="100" autocomplete="off">
+                    {{ field_error("discord_handle") }}
+                </div>
+                <div class="field">
+                    <label class="field-label" for="community">Where do you know us from?</label>
+                    <select id="community" class="field-input" name="community">
+                        <option value="">Choose one (optional)</option>
+                        {% for community in communities %}
+                            <option value="{{ community.value }}"{% if old("community", "") == community.value %} selected{% endif %}>{{ community.label }}</option>
+                        {% endfor %}
+                    </select>
+                    {{ field_error("community") }}
+                </div>
+
+                <fieldset class="field wide" id="dates">
+                    <legend class="field-label">Dates you can make <span class="req">*</span></legend>
+                    {% for date in open_dates %}
+                        <label class="option"><input type="checkbox" name="dates[]" value="{{ date.value }}"{% if date.value in old("dates", []) %} checked{% endif %}> {{ date.label }}</label>
+                    {% endfor %}
+                    {{ field_error("dates") }}
+                </fieldset>
+
+                <fieldset class="field">
+                    <legend class="field-label">How are you joining? <span class="req">*</span></legend>
+                    {% for tier in tiers %}
+                        <label class="option"><input type="radio" name="tier" value="{{ tier.value }}"{% if tier.has_lesson %} data-lesson{% endif %}{% if old("tier", "") == tier.value %} checked{% endif %} required> {{ tier.label }}</label>
+                    {% endfor %}
+                    {{ field_error("tier") }}
+                </fieldset>
+                <fieldset class="field" data-shown-by="[data-lesson]">
+                    <legend class="field-label">Preferred lesson slot</legend>
+                    {% for slot in lesson_slots %}
+                        <label class="option"><input type="radio" name="lesson_slot" value="{{ slot.value }}"{% if old("lesson_slot", "") == slot.value %} checked{% endif %}> {{ slot.label }}</label>
+                    {% endfor %}
+                    {{ field_error("lesson_slot") }}
+                </fieldset>
+
+                <fieldset class="field wide">
+                    <legend class="field-label">Carpool <span class="req">*</span></legend>
+                    {% for role in carpool_roles %}
+                        <label class="option"><input type="radio" name="carpool_role" value="{{ role.value }}"{% if old("carpool_role", "") == role.value %} checked{% endif %} required> {{ role.label }}</label>
+                    {% endfor %}
+                    {{ field_error("carpool_role") }}
+                </fieldset>
+                <fieldset class="field" data-shown-by="[value=driver], [value=rider]">
+                    <label class="field-label" for="departure_area">Pickup or departure area <span class="req">*</span></label>
+                    <input id="departure_area" class="field-input" type="text" name="departure_area" value="{{ old("departure_area", "") }}" maxlength="100" placeholder="Troy, Albany, Exit 9…" required>
+                    {{ field_error("departure_area") }}
+                </fieldset>
+                <fieldset class="field" data-shown-by="[value=driver]">
+                    <label class="field-label" for="carpool_seats">Open passenger seats <span class="req">*</span></label>
+                    <input id="carpool_seats" class="field-input" type="number" name="carpool_seats" value="{{ old("carpool_seats", "") }}" min="1" max="6" inputmode="numeric" required>
+                    {{ field_error("carpool_seats") }}
+                    <label class="option"><input type="checkbox" name="carries_gear" value="1"{% if old("carries_gear", "") %} checked{% endif %}> My car fits skis and boards (roof rack, fold-down seats, or trunk)</label>
+                </fieldset>
+
+                <div class="field wide">
+                    <label class="field-label" for="notes">Notes</label>
+                    <textarea id="notes" class="field-input" name="notes" maxlength="500" placeholder="Gear questions, plus-ones, dietary or après notes">{{ old("notes", "") }}</textarea>
+                    {{ field_error("notes") }}
+                </div>
+
+                <div class="trip-trap" aria-hidden="true">
+                    <label for="website">Leave this blank</label>
+                    <input id="website" type="text" name="website" tabindex="-1" autocomplete="off">
+                </div>
+
+                <div class="wide">
+                    {{ field_error("website") }}
+                    <button type="submit" class="btn btn-primary">SIGN ME UP →</button>
+                </div>
+            </form>
+            <script>
+                (() => {
+                    const form = document.getElementById('trip-form');
+                    const dates = form.querySelectorAll('[name="dates[]"]');
+                    const update = () => {
+                        // A disabled fieldset is neither validated nor submitted.
+                        for (const group of form.querySelectorAll('[data-shown-by]')) {
+                            const shown = [...form.querySelectorAll(group.dataset.shownBy)].some((input) => input.checked);
+                            group.hidden = group.disabled = !shown;
+                        }
+                        const missing = ![...dates].some((date) => date.checked);
+                        dates[0].setCustomValidity(missing ? 'Pick at least one date you can make.' : '');
+                    };
+                    form.addEventListener('change', update);
+                    form.addEventListener('submit', () => { form.querySelector('[type=submit]').disabled = true; });
+                    // Coming back to a cached page restores the answers and the disabled button.
+                    window.addEventListener('pageshow', () => { form.querySelector('[type=submit]').disabled = false; update(); });
+                    update();
+                })();
+            </script>
+        {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

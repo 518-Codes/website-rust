@@ -8,6 +8,7 @@ mod personal_access_token;
 mod post;
 mod profile;
 mod rsvp;
+mod ski_trip;
 mod tag;
 mod upload;
 mod user;
@@ -22,6 +23,10 @@ pub use post::{
 };
 pub use profile::{Experience, Project, Skill};
 pub use rsvp::Rsvp;
+pub use ski_trip::{
+    Answer, CarpoolRole, Community, Headcount, LessonSlot, ParticipationTier, SkiTrip, SkiTripSignup,
+    SkiTripSignupFactory, SkiTripStatus, TripDate,
+};
 pub use tag::{Image, Imageable, Tag};
 pub use upload::{PendingUpload, Rejection, UploadKind, UploadTarget};
 pub use user::{AdminPolicy, NotificationPreferences, User, UserFactory, UserPolicy};
