@@ -6,7 +6,7 @@ use laravel::url;
 use laravel::view::{data, view};
 use serde::Serialize;
 
-use crate::models::Meetup;
+use crate::models::{Answer, Meetup, SkiTrip};
 
 /// What every email about a meetup shows: PHP's `$timeRange`, `$mapsUrl`, and `plainWhatToExpect()`.
 #[derive(Clone, Debug, Serialize)]
@@ -176,5 +176,30 @@ impl Mailable for PostCommentEmail {
         Ok(Message::new()
             .subject(subject)
             .view(view("mail.post-comment", data! { comment => self })))
+    }
+}
+
+/// Sent to whoever signs up for the ski trip, and again when they change their answers.
+#[derive(Clone, Debug)]
+pub struct SkiTripSignupEmail {
+    pub name: String,
+    /// The trip page's banner message.
+    pub status: String,
+    pub answers: Vec<Answer>,
+}
+
+impl Mailable for SkiTripSignupEmail {
+    fn build(&self) -> laravel::Result<Message> {
+        Ok(Message::new()
+            .subject("You're signed up for the Gore Mountain ski day trip")
+            .view(view(
+                "mail.ski-trip-signup",
+                data! {
+                    name => self.name,
+                    status => self.status,
+                    answers => self.answers,
+                    url => url::to(SkiTrip::PATH),
+                },
+            )))
     }
 }

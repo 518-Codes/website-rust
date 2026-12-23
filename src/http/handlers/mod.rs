@@ -26,5 +26,7 @@ pub mod region_map;
 pub mod registration;
 pub mod reports;
 pub mod session;
+pub mod ski_trip;
+pub mod ski_trip_signups;
 pub mod storage_files;
 pub mod terminal;

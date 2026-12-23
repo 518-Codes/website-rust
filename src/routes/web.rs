@@ -6,18 +6,19 @@ use laravel::rate_limit::Limit;
 
 use crate::http::handlers::admin::{
     album_covers, albums, comments as admin_comments, dashboard, meetups, photo_moves, photo_publications,
-    photo_uploads, photos, posts as admin_posts, reports as admin_reports, rsvps, session as admin_session, skills,
-    tags, users,
+    photo_uploads, photos, posts as admin_posts, reports as admin_reports, rsvps, session as admin_session,
+    ski_trip as admin_ski_trip, skills, tags, users,
 };
 use crate::http::handlers::{
     api_docs, api_specification, code_of_conduct, email_verifications, event_accounts, event_calendars, event_rsvps,
     events, gallery, home, host, map_events, member_tokens, members, post_comments, post_feeds, post_image_uploads,
     post_images, post_previews, post_publications, post_reactions, posts, region_map, registration, reports, session,
-    storage_files, terminal,
+    ski_trip, ski_trip_signups, storage_files, terminal,
 };
 use crate::http::middleware::{
     HandleInertiaRequests, authenticate_admin, redirect_to_panel, require_admin, require_verified_email,
 };
+use crate::models::SkiTrip;
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::show);
@@ -37,6 +38,18 @@ pub fn routes(route: &mut Router) {
 
     route.get("/gallery", gallery::index);
     route.get("/gallery/{gallery_album:slug}", gallery::show);
+
+    // Before `/events/{slug}`, so a meetup published with the trip's slug lists it on /events...
+    route.get(SkiTrip::PATH, ski_trip::show);
+    // A room of people signing up shares its Wi-Fi's address, so the limit is roomy...
+    route
+        .post(&format!("{}/signups", SkiTrip::PATH), ski_trip_signups::store)
+        .middleware(
+            Throttle::per_minute(20)
+                .and(Limit::per_hour(100))
+                .bucket("ski-trip-signups"),
+        );
+    route.redirect("/ski", SkiTrip::PATH);
 
     route.get("/events", events::index);
     route.get("/events/{slug}", events::show);
@@ -231,6 +244,11 @@ fn admin(route: &mut Router) {
     route.get("/comments", admin_comments::index);
     route.put("/comments/{post_comment}", admin_comments::update);
     route.delete("/comments/{post_comment}", admin_comments::destroy);
+
+    route.get("/ski-trip", admin_ski_trip::show);
+    route.put("/ski-trip", admin_ski_trip::update);
+    route.get("/ski-trip/export", admin_ski_trip::exports::show);
+    route.delete("/ski-trip/signups", admin_ski_trip::signups::destroy);
 
     route.get("/users", users::index);
     route.get("/users/{user}/edit", users::edit);

@@ -8,6 +8,7 @@ use laravel::notification::ReceivesMail;
 
 use crate::mail::{
     EventDetails, MeetupAnnouncementEmail, MeetupReminderEmail, PostCommentEmail, RsvpConfirmationEmail,
+    SkiTripSignupEmail,
 };
 use crate::models::{Meetup, Rsvp, User};
 
@@ -89,6 +90,18 @@ pub struct PostCommented {
 #[notification]
 impl PostCommented {
     fn mail(&self, _user: &User) -> PostCommentEmail {
+        self.email.clone()
+    }
+}
+
+/// Someone signed up for the ski trip, or changed their answers.
+pub struct SkiTripSignedUp {
+    pub email: SkiTripSignupEmail,
+}
+
+#[notification]
+impl SkiTripSignedUp {
+    fn mail(&self, _guest: &Guest) -> SkiTripSignupEmail {
         self.email.clone()
     }
 }

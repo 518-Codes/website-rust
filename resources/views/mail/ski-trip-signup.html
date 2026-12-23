@@ -1,0 +1,17 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+{% import "mail.macros" as lines %}
+
+{% block content %}
+{{ lines.heading("Hey " ~ name ~ "!") }}
+{% call lines.line() %}You're signed up for the <strong>Gore Mountain ski day trip</strong>. Here's what we have:{% endcall %}
+{% for answer in answers %}
+{% call lines.line() %}<strong>{{ answer.question }}:</strong> {{ answer.answer }}{% endcall %}
+{% endfor %}
+{% call lines.line() %}<strong>Where things stand:</strong> {{ status }}{% endcall %}
+{{ mail.button("View Trip", url) }}
+{% call lines.line() %}Need to change something? Fill out the form again with this email address and your new answers replace these.{% endcall %}
+{{ lines.regards() }}
+{% endblock %}
+
+{% block subcopy %}{% call mail.subcopy() %}{{ lines.trouble("View Trip", url) }}{% endcall %}{% endblock %}

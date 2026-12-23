@@ -14,6 +14,7 @@ pub mod posts;
 pub mod reports;
 pub mod rsvps;
 pub mod session;
+pub mod ski_trip;
 pub mod skills;
 pub mod table;
 pub mod tags;
