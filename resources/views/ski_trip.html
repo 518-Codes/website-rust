@@ -290,11 +290,11 @@
                 <fieldset class="field">
                     <legend class="field-label">How are you joining? <span class="req">*</span></legend>
                     {% for tier in tiers %}
-                        <label class="option"><input type="radio" name="tier" value="{{ tier.value }}"{% if tier.has_lesson %} data-lesson{% endif %}{% if old("tier", "") == tier.value %} checked{% endif %} required> {{ tier.label }}</label>
+                        <label class="option"><input type="radio" name="tier" value="{{ tier.value }}"{% if old("tier", "") == tier.value %} checked{% endif %} required> {{ tier.label }}</label>
                     {% endfor %}
                     {{ field_error("tier") }}
                 </fieldset>
-                <fieldset class="field" data-shown-by="[data-lesson]">
+                <fieldset class="field" data-shown-by="[value=first_timer]">
                     <legend class="field-label">Preferred lesson slot</legend>
                     {% for slot in lesson_slots %}
                         <label class="option"><input type="radio" name="lesson_slot" value="{{ slot.value }}"{% if old("lesson_slot", "") == slot.value %} checked{% endif %}> {{ slot.label }}</label>

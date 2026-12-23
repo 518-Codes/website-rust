@@ -29,11 +29,7 @@ pub async fn show(auth: Auth<User>, session: Session) -> laravel::Result<View> {
             headcount => trip.headcount().await?,
             planned_date => trip.planned_date().label(),
             open_dates => choices(&trip.open_dates(), date_label),
-            tiers => ParticipationTier::ALL.map(|tier| TierChoice {
-                value: tier,
-                label: tier.label(),
-                has_lesson: tier.has_lesson(),
-            }),
+            tiers => choices(&ParticipationTier::ALL, ParticipationTier::label),
             lesson_slots => choices(&LessonSlot::ALL, LessonSlot::label),
             carpool_roles => choices(&CarpoolRole::ALL, CarpoolRole::label),
             communities => choices(&Community::ALL, Community::label),
@@ -59,13 +55,6 @@ pub fn choices<T: Copy>(values: &[T], label: fn(T) -> &'static str) -> Vec<Choic
             label: label(value),
         })
         .collect()
-}
-
-#[derive(Serialize)]
-struct TierChoice {
-    value: ParticipationTier,
-    label: &'static str,
-    has_lesson: bool,
 }
 
 fn date_label(date: TripDate) -> &'static str {

@@ -72,7 +72,7 @@ pub async fn store(Valid(form): Valid<SignupForm>) -> laravel::Result<Redirect> 
             attends_primary,
             attends_backup,
             tier: form.tier,
-            lesson_slot: form.lesson_slot.filter(|_| form.tier.has_lesson()),
+            lesson_slot: form.lesson_slot.filter(|_| form.tier == ParticipationTier::FirstTimer),
             carpool_role: form.carpool_role,
             carpool_seats: form.carpool_seats.filter(|_| is_driver),
             carries_gear: is_driver && form.carries_gear,

@@ -265,31 +265,19 @@ pub enum ParticipationTier {
     FirstTimer,
     OwnGear,
     Rental,
-    OwnGearLesson,
     NonSkier,
 }
 
 impl ParticipationTier {
-    pub const ALL: [Self; 5] = [
-        Self::FirstTimer,
-        Self::OwnGear,
-        Self::Rental,
-        Self::OwnGearLesson,
-        Self::NonSkier,
-    ];
+    pub const ALL: [Self; 4] = [Self::FirstTimer, Self::OwnGear, Self::Rental, Self::NonSkier];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::FirstTimer => "First-timer (lesson + rental)",
             Self::OwnGear => "Own gear (lift ticket only)",
             Self::Rental => "Need rental (no lesson)",
-            Self::OwnGearLesson => "Own gear + want a lesson",
             Self::NonSkier => "Non-skier / Nordic / lodge",
         }
-    }
-
-    pub fn has_lesson(self) -> bool {
-        matches!(self, Self::FirstTimer | Self::OwnGearLesson)
     }
 }
 
