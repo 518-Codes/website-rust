@@ -7,4 +7,4 @@ services:
         health: /up
         portal:
             title: 518.codes (Rust)
-            description: The Rust rebuild on a copy of the PHP-built fixture. Log in with grace@518.codes / member-password or admin@518.codes / admin-password.
+            description: The Rust rebuild on a seeded SQLite database. Log in as an organizer (admin), such as him@theluigi.com / password, or as test@example.com / password (member).

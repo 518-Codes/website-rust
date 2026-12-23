@@ -16,16 +16,9 @@
 .env
 /.cargo/config.local.toml
 
-# Compatibility fixture and screenshot work: the PHP checkout and its databases
-/storage/compat
-/storage/screenshots
+# The local site's SQLite database (scripts/dev/serve.sh)
+/storage/dev.sqlite*
 
 # Amp orb state
 /.amp/portals
 /.amp/in
-
-# Email previews the screenshot script serves
-/public/previews
-
-# Before/after screenshots scripts/screenshots/capture.sh saves
-/docs/screenshots/*/

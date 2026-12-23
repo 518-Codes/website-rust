@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# The local PostgreSQL server (production runs PostgreSQL) for tests, the compatibility fixture,
-# and screenshots.
+# The local PostgreSQL server (production runs PostgreSQL) for tests.
 #
 #   scripts/dev/db.sh init       create the data directory (idempotent; .agents/setup runs it)
 #   scripts/dev/db.sh postgres   run PostgreSQL in the foreground on 127.0.0.1:5432

@@ -53,7 +53,7 @@ Cloud refuses to deploy when `laravel-rust` lacks a feature for an attached reso
 | --- | --- |
 | `database-postgres` | The production database is Serverless Postgres 18 |
 | `sqs` | Cloud's managed queues are SQS queues; without it, attaching one fails the deploy |
-| `database-sqlite` | Local development and the screenshot scripts use SQLite, as the PHP app's local setup did |
+| `database-sqlite` | Local development uses SQLite, as the PHP app's local setup did |
 
 The `redis` feature is **not** enabled, because production has no cache resource: sessions, rate limits, and
 scheduler locks use the database. Attaching Laravel Valkey later means adding `redis` to the feature list.
