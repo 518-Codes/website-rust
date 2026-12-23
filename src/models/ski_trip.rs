@@ -263,19 +263,19 @@ pub struct Answer {
 #[serde(rename_all = "snake_case")]
 pub enum ParticipationTier {
     FirstTimer,
-    OwnGear,
     Rental,
+    OwnGear,
     NonSkier,
 }
 
 impl ParticipationTier {
-    pub const ALL: [Self; 4] = [Self::FirstTimer, Self::OwnGear, Self::Rental, Self::NonSkier];
+    pub const ALL: [Self; 4] = [Self::FirstTimer, Self::Rental, Self::OwnGear, Self::NonSkier];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::FirstTimer => "First-timer (lesson + rental)",
-            Self::OwnGear => "Own gear (lift ticket only)",
             Self::Rental => "Need rental (no lesson)",
+            Self::OwnGear => "Own gear (lift ticket only)",
             Self::NonSkier => "Non-skier / Nordic / lodge",
         }
     }
